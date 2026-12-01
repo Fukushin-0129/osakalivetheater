@@ -1,4 +1,5 @@
 import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
+import RecordView from '@/components/portal/RecordView'
 import { FileText } from 'lucide-react'
 
 export default async function PortalRecordsPage() {
@@ -31,7 +32,7 @@ export default async function PortalRecordsPage() {
       ) : (
         <div className="space-y-4">
           {records.map(r => (
-            <div key={r.id} className="bg-white rounded-xl shadow-sm p-5">
+            <RecordView key={r.id + (r.portal_revision ?? '')} studentId={student.id} id={r.id} revision={r.portal_revision} readAt={r.portal_read_at}>
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
                   {new Date(r.record_date + 'T00:00:00').toLocaleDateString('ja-JP', {
@@ -40,7 +41,7 @@ export default async function PortalRecordsPage() {
                 </span>
               </div>
               <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{r.content}</p>
-            </div>
+            </RecordView>
           ))}
         </div>
       )}

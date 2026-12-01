@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
+import RecordReadStatus from '@/components/RecordReadStatus'
 import { createClient } from '@/lib/supabase/client'
 import type { Student, StudentRecord, LessonEvaluation, CurriculumItem, Lesson } from '@/types/database'
 import { Plus, Trash2, FileText, Pencil, Check, X, Search, Loader2, ChevronDown, Star, MessageSquare, Send, Target, BookOpen } from 'lucide-react'
@@ -104,8 +105,9 @@ export default function RecordsPage() {
 
   async function saveEdit(id: string) {
     if (!editContent.trim()) return
-    await supabase.from('student_records').update({ content: editContent.trim() }).eq('id', id)
-    setRecords(prev => prev.map(r => r.id === id ? { ...r, content: editContent.trim() } : r))
+    const { data, error } = await supabase.from('student_records').update({ content: editContent.trim() }).eq('id', id).select().single()
+    if (error) { alert('カルテを保存できませんでした。'); return }
+    setRecords(prev => prev.map(r => r.id === id ? data as StudentRecord : r))
     setEditingId(null)
   }
 
@@ -288,6 +290,7 @@ ${recentRecords || '（記録なし）'}`
                           {new Date(item.date + 'T00:00:00').toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })}
                         </span>
                         <span className="text-xs text-gray-400">カルテ記録</span>
+                        <RecordReadStatus revision={item.data.portal_revision} readAt={item.data.portal_read_at} />
                       </div>
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {editingId === item.data.id ? (

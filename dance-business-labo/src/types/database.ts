@@ -118,6 +118,8 @@ export type StudentTicket = {
 }
 
 export type StudentRecord = {
+  portal_revision: string | null
+  portal_read_at: string | null
   id: string
   student_id: string
   record_date: string
