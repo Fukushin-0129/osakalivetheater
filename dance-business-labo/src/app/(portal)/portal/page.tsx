@@ -40,7 +40,7 @@ export default async function PortalPage() {
     )
   }
 
-  const [{ data: tickets }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }] = await Promise.all([
+  const [{ data: tickets }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }, { count: unreadRecords, error: unreadError }] = await Promise.all([
     admin!.from('student_tickets')
       .select('*, ticket_types(name)')
       .eq('student_id', student.id)
@@ -63,6 +63,8 @@ export default async function PortalPage() {
       .eq('week_start', practiceWeekStart())
       .order('created_at')
       .order('curriculum_item_id'),
+    admin!.from('student_records').select('id', { count: 'exact', head: true })
+      .eq('student_id', student.id).not('portal_revision', 'is', null).is('portal_read_at', null),
   ])
 
   type PracticeRow = { curriculum_item_id: string; curriculum_items: { name: string; video_url: string | null } | null }
@@ -122,6 +124,13 @@ export default async function PortalPage() {
 
   return (
     <div>
+      {!unreadError && !!unreadRecords && (
+        <Link href="/portal/records" prefetch={false}
+          className="mb-4 block rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-800">
+          <span className="block font-semibold">カルテが更新されました</span>
+          <span className="text-sm">未読の記録が{unreadRecords}件あります。カルテを見る →</span>
+        </Link>
+      )}
       {/* あいさつ・プロフィール（雑誌風メインビジュアル） */}
       {/* スマホ: 全面写真にテキストを重ねる */}
       <div className="relative overflow-hidden rounded-2xl mb-6 shadow-lg bg-gray-200 sm:hidden">

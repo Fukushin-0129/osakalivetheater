@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import RecordReadStatus from '@/components/RecordReadStatus'
 import { createClient } from '@/lib/supabase/client'
 import type { StudentRecord } from '@/types/database'
 import { Pencil, Trash2, Check, X, Plus, Loader2, Copy, ClipboardCheck } from 'lucide-react'
@@ -44,13 +45,13 @@ export default function StudentKarteSection({
     if (!editContent.trim()) return
     setSaving(true)
     setEditError(null)
-    const { error } = await supabase.from('student_records').update({ content: editContent.trim() }).eq('id', id)
+    const { data, error } = await supabase.from('student_records').update({ content: editContent.trim() }).eq('id', id).select().single()
     if (error) {
       setEditError(error.message)
       setSaving(false)
       return
     }
-    setRecords(prev => prev.map(r => r.id === id ? { ...r, content: editContent.trim() } : r))
+    setRecords(prev => prev.map(r => r.id === id ? data as StudentRecord : r))
     setSaving(false)
     setEditingId(null)
   }
@@ -120,7 +121,7 @@ export default function StudentKarteSection({
           {records.map(r => (
             <li key={r.id} className="group">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs text-gray-400">{r.record_date}</span>
+                <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-gray-400">{r.record_date}</span><RecordReadStatus revision={r.portal_revision} readAt={r.portal_read_at} /></div>
                 <div className="flex gap-1">
                   {editingId === r.id ? (
                     <>
