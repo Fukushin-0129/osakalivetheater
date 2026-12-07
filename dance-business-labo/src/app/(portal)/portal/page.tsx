@@ -5,6 +5,7 @@ import { getYouTubeId } from '@/lib/youtube'
 import ReserveWidget from '@/components/portal/ReserveWidget'
 import VideoThumb from '@/components/VideoThumb'
 import { practiceVideoUrl, practiceWeekStart } from '@/lib/weekly-practice'
+import { isPaymentTestOwner } from '@/lib/payment-test-policy'
 
 // DBに保存されたタイムスタンプはタイムゾーンなし文字列として扱い、
 // そのまま日本時間として解釈する（UTC変換しない）
@@ -124,6 +125,13 @@ export default async function PortalPage() {
 
   return (
     <div>
+      {isPaymentTestOwner(user, student) && (
+        <Link href="/portal/billing/test" prefetch={false}
+          className="mb-4 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          <span className="block font-semibold">福山さん専用・テスト決済</span>
+          <span className="text-sm">お金が動かない練習用の決済を試す →</span>
+        </Link>
+      )}
       {!unreadError && !!unreadRecords && (
         <Link href="/portal/records" prefetch={false}
           className="mb-4 block rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-800">

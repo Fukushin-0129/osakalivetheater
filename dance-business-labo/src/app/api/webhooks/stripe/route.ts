@@ -69,6 +69,11 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Sandbox events must never issue real tickets or create live ledger entries.
+    if (event.livemode !== true) {
+      return NextResponse.json({ received: true, ignored: 'test_event' })
+    }
+
     const supabase = getSupabase()
 
     // Handle checkout.session.completed event
