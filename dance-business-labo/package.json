@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:payment-pilot": "node --test scripts/test-payment-pilot.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
