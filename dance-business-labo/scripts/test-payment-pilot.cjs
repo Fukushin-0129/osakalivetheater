@@ -5,7 +5,8 @@ const ts = require('typescript')
 
 function load(file, imports = {}) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
   }).outputText
   const mod = { exports: {} }
   new Function('require', 'module', 'exports', code)((name) => {
@@ -193,4 +194,50 @@ test('reconciliation recovers pending receipts, deduplicates return session, rej
   assert.equal((await failure.json()).paid, undefined)
   const unpaid = await reconcileApi(auth, { ...session, payment_status: 'unpaid' }).POST(request('', {}))
   assert.equal((await unpaid.json()).ledger.tickets, 0)
+})
+
+test('saved completed receipt displays without Stripe or a second ledger write', async () => {
+  const ledger = { tickets: 2, sales: 2000, purchases: [{ session_id: session.id }], pending: [] }
+  const api = load('src/app/api/portal/billing/test-checkout/reconcile/route.ts', {
+    'next/server': { NextResponse: { json: (data, options) => Response.json(data, options) } },
+    '@/lib/payment-test-policy': policy,
+    '@/lib/payment-test': { getPaymentTestOwner: async () => auth, paymentTestReady: () => true,
+      requestTestCheckout: async () => { throw Error('Must not request Stripe again') } },
+    '@/lib/payment-test-ledger': { readTestLedger: async () => ledger,
+      recordTestOrder: async () => { throw Error('Must not credit again') } },
+  })
+  const response = await api.POST(request('', { sessionId: session.id }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { paid: true, expired: false, ledger })
+})
+
+test('student can open actual ticket balance and purchase history pages; other accounts cannot', async () => {
+  const React = require('react')
+  const jsx = require('react/jsx-runtime')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const ledger = { tickets: 2, sales: 2000, pending: [], purchases: [
+    { session_id: session.id, paid_at: '2026-12-08T12:00:00Z', amount_jpy: 1000, ticket_count: 1 },
+  ] }
+  const notice = load('src/components/TestPurchaseNotice.tsx', { 'react/jsx-runtime': jsx }).default
+  function details(identity) {
+    return load('src/app/(portal)/portal/billing/test/[view]/page.tsx', {
+      'react/jsx-runtime': jsx,
+      'next/link': { default: props => React.createElement('a', props, props.children) },
+      'next/navigation': { notFound: () => { throw Error('NOT_FOUND') } },
+      '@/lib/payment-test': { getPaymentTestOwner: async () => identity },
+      '@/lib/payment-test-ledger': { readTestLedger: async () => ledger },
+      '@/components/TestPurchaseNotice': { default: notice },
+    }).default
+  }
+  const page = details(auth)
+  const tickets = renderToStaticMarkup(await page({ params: Promise.resolve({ view: 'tickets' }) }))
+  assert.match(tickets, /持っているチケット/)
+  assert.match(tickets, />2<span/)
+  assert.match(tickets, /href="\/portal\/billing\/test\/history"/)
+  const history = renderToStaticMarkup(await page({ params: Promise.resolve({ view: 'history' }) }))
+  assert.match(history, /購入完了画面を見る/)
+  assert.match(history, /2,000円/)
+  assert.match(history, /test_session=cs_test_example/)
+  await assert.rejects(page({ params: Promise.resolve({ view: 'invalid' }) }), /NOT_FOUND/)
+  await assert.rejects(details({ ...auth, eligible: false })({ params: Promise.resolve({ view: 'tickets' }) }), /NOT_FOUND/)
 })

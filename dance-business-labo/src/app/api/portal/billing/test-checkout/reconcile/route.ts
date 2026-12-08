@@ -20,8 +20,11 @@ export async function POST(req: NextRequest) {
       return json({ error: '決済番号が正しくありません。' }, 400)
     }
     const before = await readTestLedger(admin, user.id, student.id)
-    const ids = [...new Set<string>([...(body.sessionId ? [body.sessionId] : []), ...before.pending.slice(0, 10)])]
-    let paid = false
+    // A saved completed order is already verified; avoid repeating the Stripe round-trip.
+    const recorded = before.purchases.some(order => order.session_id === body.sessionId)
+    const ids = [...new Set<string>([...(body.sessionId && !recorded ? [body.sessionId] : []), ...before.pending.slice(0, 10)])]
+    if (ids.length === 0) return json({ paid: recorded, expired: false, ledger: before })
+    let paid = recorded
     let expired = false
     // Bounded concurrent retrieval also recovers payments when the checkout return tab was closed.
     await Promise.all(ids.map(async id => {

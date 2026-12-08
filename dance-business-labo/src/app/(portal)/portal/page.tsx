@@ -128,8 +128,8 @@ export default async function PortalPage() {
       {isPaymentTestOwner(user, student) && (
         <Link href="/portal/billing/test" prefetch={false}
           className="mb-4 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-          <span className="block font-semibold">福山さん専用・テスト決済</span>
-          <span className="text-sm">お金が動かない練習用の決済を試す →</span>
+          <span className="block font-semibold">福山さん専用・チケット購入（テスト）</span>
+          <span className="text-sm">購入・決済完了・チケット残数・購入履歴を確認する →</span>
         </Link>
       )}
       {!unreadError && !!unreadRecords && (
