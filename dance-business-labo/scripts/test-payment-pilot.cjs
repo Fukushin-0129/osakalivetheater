@@ -62,6 +62,7 @@ function routes(auth, ready = true, checkout = session) {
     ...load('src/app/api/portal/billing/test-checkout/route.ts', {
       'next/server': { NextResponse: { json: (data, options) => Response.json(data, options) } },
       '@/lib/payment-test-policy': policy,
+      '@/lib/payment-test-ledger': { readTestLedger: async () => ({}), recordTestOrder: async () => {} },
       '@/lib/payment-test': {
         getPaymentTestOwner: async () => auth,
         paymentTestReady: () => ready,
@@ -76,7 +77,7 @@ const request = (path = '', body) => {
   req.nextUrl = new URL(url)
   return req
 }
-const auth = { user: owner, student, eligible: true }
+const auth = { user: owner, student, eligible: true, admin: {} }
 const attempt = { attemptId: '12345678-1234-1234-1234-123456789abc', student_id: 'forged', amount: 1 }
 
 test('checkout denies anonymous, nonparticipants, disabled config and invalid attempts before Stripe', async () => {
@@ -119,4 +120,77 @@ test('no test flow writes live tables, and live webhook rejects sandbox events b
   }
   const webhook = fs.readFileSync('src/app/api/webhooks/stripe/route.ts', 'utf8')
   assert.ok(webhook.indexOf('event.livemode !== true') < webhook.indexOf('const supabase = getSupabase()'))
+})
+
+const ledgerModule = load('src/lib/payment-test-ledger.ts', {
+  'server-only': {}, './payment-test-policy': policy,
+})
+test('test ledger totals only completed orders in JPY and scopes every read to authenticated owner', async () => {
+  const scope = []
+  const db = { from: name => { assert.equal(name, 'stripe_test_orders'); return db }, select: () => db,
+    eq: (key, value) => { scope.push([key, value]); return db },
+    order: async () => ({ data: [
+      { session_id: 'cs_test_paid', status: 'completed', ticket_count: 1, amount_jpy: 1000 },
+      { session_id: 'cs_test_pending', status: 'pending', ticket_count: 1, amount_jpy: 1000 },
+      { session_id: 'cs_test_expired', status: 'expired', ticket_count: 1, amount_jpy: 1000 },
+    ], error: null }),
+  }
+  const result = await ledgerModule.readTestLedger(db, owner.id, student.id)
+  assert.deepEqual(scope, [['user_id', owner.id], ['student_id', student.id]])
+  assert.equal(result.tickets, 1)
+  assert.equal(result.sales, 1000)
+  assert.equal(result.purchases.length, 1)
+  assert.deepEqual(result.pending, ['cs_test_pending'])
+})
+test('only verified Stripe sandbox receipts reach test-only atomic credit RPC; persistence errors propagate', async () => {
+  const calls = []
+  const db = { rpc: async (...args) => { calls.push(args); return { error: null } } }
+  for (const patch of [{ livemode: true }, { amount_total: 1 }, { metadata: { kind: 'owner_payment_test_v1' } }]) {
+    await assert.rejects(ledgerModule.recordTestOrder(db, { ...session, ...patch }, owner.id, student.id))
+  }
+  assert.equal(calls.length, 0)
+  await ledgerModule.recordTestOrder(db, { ...session, payment_status: 'unpaid' }, owner.id, student.id)
+  await ledgerModule.recordTestOrder(db, session, owner.id, student.id)
+  assert.equal(calls[0][0], 'record_owner_test_order')
+  assert.equal(calls[0][1].p_status, 'pending')
+  assert.equal(calls[1][1].p_status, 'completed')
+  assert.equal(calls[1][1].p_user_id, owner.id)
+  await assert.rejects(ledgerModule.recordTestOrder({ rpc: async () => ({ error: {} }) }, session, owner.id, student.id))
+})
+function reconcileApi(identity = auth, checkout = session, saveFails = false) {
+  const writes = []
+  let saves = 0
+  const api = load('src/app/api/portal/billing/test-checkout/reconcile/route.ts', {
+    'next/server': { NextResponse: { json: (data, options) => Response.json(data, options) } },
+    '@/lib/payment-test-policy': policy,
+    '@/lib/payment-test': { getPaymentTestOwner: async () => identity, paymentTestReady: () => true,
+      requestTestCheckout: async () => checkout },
+    '@/lib/payment-test-ledger': {
+      readTestLedger: async () => ({ tickets: saves, sales: saves * 1000, purchases: [], pending: [session.id] }),
+      recordTestOrder: async (...args) => { if (saveFails) throw Error('DB failed'); writes.push(args); saves = policy.isPaidTestCheckout(args[1]) ? 1 : 0 },
+    },
+  })
+  return { ...api, writes }
+}
+test('reconciliation recovers pending receipts, deduplicates return session, rejects forged owner and reports DB failure', async () => {
+  const api = reconcileApi()
+  const res = await api.POST(request('', { sessionId: session.id, student_id: 'forged', paid: true }))
+  assert.equal(res.status, 200)
+  assert.equal(api.writes.length, 1)
+  const data = await res.json()
+  assert.equal(data.paid, true)
+  assert.equal(data.ledger.tickets, 1)
+  assert.equal(data.ledger.sales, 1000)
+  assert.match(res.headers.get('cache-control'), /no-store/)
+  assert.equal((await reconcileApi({ user: null }).POST(request('', {}))).status, 401)
+  assert.equal((await reconcileApi({ ...auth, eligible: false }).POST(request('', {}))).status, 403)
+  assert.equal((await reconcileApi().POST(request('', { sessionId: 'cs_live_fake' }))).status, 400)
+  const foreign = reconcileApi(auth, { ...session, metadata: {} })
+  assert.equal((await foreign.POST(request('', {}))).status, 502)
+  assert.equal(foreign.writes.length, 0)
+  const failure = await reconcileApi(auth, session, true).POST(request('', { sessionId: session.id }))
+  assert.equal(failure.status, 502)
+  assert.equal((await failure.json()).paid, undefined)
+  const unpaid = await reconcileApi(auth, { ...session, payment_status: 'unpaid' }).POST(request('', {}))
+  assert.equal((await unpaid.json()).ledger.tickets, 0)
 })
