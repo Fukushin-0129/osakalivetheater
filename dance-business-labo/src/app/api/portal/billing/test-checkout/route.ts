@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPaymentTestOwner, paymentTestReady, requestTestCheckout } from '@/lib/payment-test'
 import { isOwnedTestCheckout, isPaidTestCheckout, TEST_PAYMENT_AMOUNT, TEST_PAYMENT_KIND } from '@/lib/payment-test-policy'
+import { readTestLedger, recordTestOrder } from '@/lib/payment-test-ledger'
 
 export const runtime = 'nodejs'
 
@@ -10,9 +11,9 @@ const json = (data: object, status = 200) => NextResponse.json(data, {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, student, eligible } = await getPaymentTestOwner()
+    const { user, student, eligible, admin } = await getPaymentTestOwner()
     if (!user) return json({ error: 'ログインしてください。' }, 401)
-    if (!eligible || !student) return json({ error: 'テスト決済の対象ではありません。' }, 403)
+    if (!eligible || !student || !admin) return json({ error: 'テスト決済の対象ではありません。' }, 403)
     if (!paymentTestReady()) return json({ error: 'テスト決済の接続設定を準備中です。' }, 503)
     const body = await req.json().catch(() => null)
     if (!body || typeof body.attemptId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.attemptId)) {
@@ -20,6 +21,8 @@ export async function POST(req: NextRequest) {
     }
     const origin = new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://osakalivetheater.vercel.app').origin
     if (req.headers.get('origin') !== origin) return json({ error: '操作元を確認できません。' }, 403)
+    // Fail closed before creating a Stripe session if the isolated ledger is unavailable.
+    await readTestLedger(admin, user.id, student.id)
     const params = new URLSearchParams({
       mode: 'payment',
       locale: 'ja',
@@ -39,6 +42,7 @@ export async function POST(req: NextRequest) {
     if (!isOwnedTestCheckout(session, user.id, student.id) || !session.url || new URL(session.url).origin !== 'https://checkout.stripe.com') {
       return json({ error: 'テスト決済画面を確認できませんでした。' }, 502)
     }
+    await recordTestOrder(admin, session, user.id, student.id)
     return json({ url: session.url })
   } catch {
     return json({ error: 'テスト決済に接続できませんでした。時間をおいて再度お試しください。' }, 502)

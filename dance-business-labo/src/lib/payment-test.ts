@@ -3,8 +3,8 @@ import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
 import { isPaymentTestOwner, isTestPaymentConfigured, type TestCheckout } from './payment-test-policy'
 
 export async function getPaymentTestOwner() {
-  const { user, student } = await getAuthenticatedPortalStudent()
-  return { user, student, eligible: isPaymentTestOwner(user, student) }
+  const { user, student, admin } = await getAuthenticatedPortalStudent()
+  return { user, student, admin, eligible: isPaymentTestOwner(user, student) }
 }
 
 export function paymentTestReady() {

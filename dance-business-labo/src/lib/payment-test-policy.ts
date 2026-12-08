@@ -1,6 +1,6 @@
 // This pilot is intentionally limited to the owner's linked student account.
 export const TEST_PAYMENT_AMOUNT = 1000
-export const TEST_PAYMENT_KIND = 'owner_payment_test_v1'
+export const TEST_PAYMENT_KIND = 'owner_payment_test_ledger_v2'
 
 export function isPaymentTestOwner(
   user: { id: string; email?: string; email_confirmed_at?: string | null } | null,
