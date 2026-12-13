@@ -174,23 +174,21 @@ export default function AttendancePage() {
   function goPrev() { if (currentIndex > 0) setSelectedLesson(lessons[currentIndex - 1].id) }
   function goNext() { if (currentIndex < lessons.length - 1) setSelectedLesson(lessons[currentIndex + 1].id) }
 
-  // 出席が新たに「出席」になった生徒のスタンプ（回数券）を1回分消化する。
-  // 4回目に到達したら次のカードを自動発行し、入金確認待ちを登録する。
-  async function consumeTicket(studentId: string, studentName: string) {
-    const lessonData = lessons.find(l => l.id === selectedLesson)
-    const lessonDate = lessonData ? lessonData.scheduled_at.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  // 消化は出席保存と同じDB処理で完了済み。ここでは結果だけ表示する。
+  async function showTicketResult(studentId: string, studentName: string) {
     try {
       const res = await fetch('/api/dashboard/tickets/consume', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: studentId, lesson_date: lessonDate }),
+        body: JSON.stringify({ student_id: studentId, lesson_id: selectedLesson }),
       })
       const result = await res.json()
+      if (!res.ok) throw new Error(result.error)
       if (result.cardCompleted) {
-        setCardCompletedMsg(`🎫 ${studentName}さん：4回スタンプ達成！5000円をお預かりして「チケット」ページで入金確認をしてください。`)
+        setCardCompletedMsg(`🎫 ${studentName}さん：スタンプ達成！次のカードを発行しました。「チケット」ページで金額と入金状況を確認してください。`)
       }
     } catch {
-      // ネットワークエラー等はスタンプ消化を諦めて出席記録自体は残す
+      setCardCompletedMsg('出席は保存済みですが、チケットの結果表示を取得できませんでした。画面を再読み込みしてください。')
     }
   }
 
@@ -198,26 +196,26 @@ export default function AttendancePage() {
     if (!selectedLesson) return
     // 振替ボタンはモーダルで設定するためここでは処理しない
     if (status === 'substituted') { openSubModal(studentId); return }
+    if (savingId) return
     setSavingId(studentId)
-    const existing = attendance[studentId]
-    const becomingPresent = status === 'present' && existing?.status !== 'present'
-    if (existing && !(existing.status === 'reserved' && !existing.id)) {
-      if (existing.status === status) {
-        await supabase.from('attendance').delete().eq('id', existing.id)
-        setAttendance(prev => { const n = { ...prev }; delete n[studentId]; return n })
+    try {
+      const existing = attendance[studentId]
+      const becomingPresent = ['present', 'late'].includes(status) && !['present', 'late'].includes(existing?.status ?? '')
+      if (existing && existing.id && existing.status === status) {
+        const { error } = await supabase.from('attendance').delete().eq('id', existing.id)
+        if (error) throw error
+        setAttendance(prev => { const next = { ...prev }; delete next[studentId]; return next })
       } else {
-        await supabase.from('attendance').update({ status }).eq('id', existing.id)
-        setAttendance(prev => ({ ...prev, [studentId]: { ...prev[studentId], status } as unknown as Attendance }))
+        const { data, error } = await supabase.from('attendance').upsert({ lesson_id: selectedLesson, student_id: studentId, status }, { onConflict: 'lesson_id,student_id' }).select().single()
+        if (error) throw error
+        if (!data) throw new Error('出席を保存できませんでした。')
+        setAttendance(prev => ({ ...prev, [studentId]: data }))
       }
-    } else {
-      const { data } = await supabase.from('attendance').insert({ lesson_id: selectedLesson, student_id: studentId, status }).select().single()
-      if (data) setAttendance(prev => ({ ...prev, [studentId]: data }))
-    }
-    if (becomingPresent) {
-      const studentName = students.find(s => s.id === studentId)?.name ?? ''
-      await consumeTicket(studentId, studentName)
-    }
-    setSavingId(null)
+      if (becomingPresent) await showTicketResult(studentId, students.find(s => s.id === studentId)?.name ?? '')
+    } catch (error) {
+      const message = (error as { message?: string })?.message ?? '出席とチケットを保存できませんでした。'
+      alert(`保存できませんでした：${message}`)
+    } finally { setSavingId(null) }
   }
 
   function openSubModal(studentId: string) {
@@ -233,14 +231,16 @@ export default function AttendancePage() {
 
     // 出席ステータスを「振替」に更新
     const existing = attendance[subModalStudentId]
-    if (existing) {
-      await supabase.from('attendance').update({ status: 'substituted' }).eq('id', existing.id)
+    if (existing?.id) {
+      const { error } = await supabase.from('attendance').update({ status: 'substituted' }).eq('id', existing.id)
+      if (error) { alert(`保存できませんでした：${error.message}`); setSubSaving(false); return }
     } else {
-      const { data } = await supabase.from('attendance').insert({
+      const { data, error } = await supabase.from('attendance').insert({
         lesson_id: selectedLesson,
         student_id: subModalStudentId,
         status: 'substituted',
       }).select().single()
+      if (error) { alert(`保存できませんでした：${error.message}`); setSubSaving(false); return }
       if (data) setAttendance(prev => ({ ...prev, [subModalStudentId]: data }))
     }
     setAttendance(prev => ({ ...prev, [subModalStudentId]: { ...prev[subModalStudentId], status: 'substituted' } as unknown as Attendance }))
@@ -265,14 +265,16 @@ export default function AttendancePage() {
 
   async function removeSubstitution(studentId: string) {
     if (!confirm('この生徒の振替設定を解除しますか？')) return
-    await supabase.from('student_substitutions').delete()
-      .eq('student_id', studentId).eq('original_lesson_id', selectedLesson)
     // 出席ステータスも欠席に戻す
     const existing = attendance[studentId]
     if (existing) {
-      await supabase.from('attendance').update({ status: 'absent' }).eq('id', existing.id)
+      const { error } = await supabase.from('attendance').update({ status: 'absent' }).eq('id', existing.id)
+      if (error) { alert(`保存できませんでした：${error.message}`); return }
       setAttendance(prev => ({ ...prev, [studentId]: { ...prev[studentId], status: 'absent' } as unknown as Attendance }))
     }
+    const { error: removeError } = await supabase.from('student_substitutions').delete()
+      .eq('student_id', studentId).eq('original_lesson_id', selectedLesson)
+    if (removeError) { alert(`保存できませんでした：${removeError.message}`); return }
     setSubsAsOriginal(prev => prev.filter(s => s.student_id !== studentId))
   }
 
@@ -382,14 +384,15 @@ export default function AttendancePage() {
     if (!selectedLesson || !confirm(`全員（${students.length}名）を出席にしますか？`)) return
     const newlyPresentIds = students.filter(s => attendance[s.id]?.status !== 'present').map(s => s.id)
     const upserts = students.map(s => ({ lesson_id: selectedLesson, student_id: s.id, status: 'present' as StatusValue }))
-    await supabase.from('attendance').upsert(upserts, { onConflict: 'lesson_id,student_id' })
+    const { error: saveError } = await supabase.from('attendance').upsert(upserts, { onConflict: 'lesson_id,student_id' })
+    if (saveError) { alert(`保存できませんでした：${saveError.message}`); return }
     const { data } = await supabase.from('attendance').select('*').eq('lesson_id', selectedLesson)
     const map: Record<string, AttendanceView> = {}
     for (const a of data ?? []) map[a.student_id] = a
     setAttendance(map)
     for (const studentId of newlyPresentIds) {
       const studentName = students.find(s => s.id === studentId)?.name ?? ''
-      await consumeTicket(studentId, studentName)
+      await showTicketResult(studentId, studentName)
     }
   }
 

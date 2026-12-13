@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:payment-pilot": "node --test scripts/test-payment-pilot.cjs"
+    "test:payment-pilot": "node --test scripts/test-payment-pilot.cjs",
+    "test:attendance-tickets": "node --test scripts/test-attendance-tickets.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",
@@ -26,6 +27,7 @@
     "stripe": "^22.3.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",

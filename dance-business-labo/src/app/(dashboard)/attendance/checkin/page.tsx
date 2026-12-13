@@ -137,33 +137,18 @@ export default function CheckinPage() {
       return
     }
 
-    const existing = attendance[student.id]
-    let row: Attendance | null = null
-    if (existing) {
-      const { data } = await supabase.from('attendance').update({ status: 'present' }).eq('id', existing.id).select().single()
-      row = data
-    } else {
-      const { data } = await supabase.from('attendance').insert({ lesson_id: selectedLesson, student_id: student.id, status: 'present' }).select().single()
-      row = data
-    }
-    if (row) setAttendance(prev => ({ ...prev, [student.id]: row! }))
-
-    const lessonData = lessons.find(l => l.id === selectedLesson)
-    const lessonDate = lessonData ? lessonData.scheduled_at.slice(0, 10) : new Date().toISOString().slice(0, 10)
-    let cardCompletedMsg = ''
     try {
-      const res = await fetch('/api/dashboard/tickets/consume', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: student.id, lesson_date: lessonDate }),
+      const response = await fetch('/api/dashboard/attendance/record', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lesson_id: selectedLesson, student_id: student.id, status: 'present' }),
       })
-      const result = await res.json()
-      if (result.cardCompleted) cardCompletedMsg = '（4回スタンプ達成！5000円のご案内をお願いします）'
-    } catch {
-      // 出席登録はできているのでチケット消化の失敗は無視
+      const result = await response.json()
+      if (!response.ok || !result.data) throw new Error(result.error || '出席を保存できませんでした。')
+      setAttendance(prev => ({ ...prev, [student.id]: result.data }))
+      announceResult({ type: 'success', message: `${student.name}さん チェックイン完了${result.data.ticket_used ? '（チケット1回分を消化）' : ''}` })
+    } catch (error) {
+      announceResult({ type: 'error', message: error instanceof Error ? error.message : '保存できませんでした。再度読み取ってください。' })
     }
-
-    announceResult({ type: 'success', message: `${student.name}さん チェックイン完了 ${cardCompletedMsg}` })
   }
 
   async function startCamera() {
