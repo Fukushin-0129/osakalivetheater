@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { splitTicketCards } from '@/lib/ticket-cards'
 import { createClient } from '@/lib/supabase/client'
 import type { TicketType, StudentTicket, Student, StudentPayment } from '@/types/database'
 import { Plus, Pencil, Trash2, Ticket, AlertTriangle, CheckCircle, Clock, Search, X, Loader2, JapaneseYen } from 'lucide-react'
 
-type Tab = 'issued' | 'types'
+type Tab = 'issued' | 'history' | 'types'
 const todayJST = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' })
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent'
@@ -39,6 +40,8 @@ export default function TicketsPage() {
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([])
   const [studentTickets, setStudentTickets] = useState<StudentTicket[]>([])
   const [students, setStudents] = useState<Student[]>([])
+  const [paymentsAvailable, setPaymentsAvailable] = useState(false)
+  const [ticketPayments, setTicketPayments] = useState<StudentPayment[]>([])
   const [pendingPayments, setPendingPayments] = useState<StudentPayment[]>([])
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -67,18 +70,20 @@ export default function TicketsPage() {
 
   async function load() {
     setLoading(true)
-    const [{ data: tt }, { data: st }, { data: s }, { data: pp }] = await Promise.all([
+    const [{ data: tt }, { data: st }, { data: s }, { data: pp, error: paymentError }] = await Promise.all([
       supabase.from('ticket_types').select('*').order('price'),
       supabase.from('student_tickets').select('*, students(name, name_kana), ticket_types(name)').order('expires_at'),
       supabase.from('students').select('*').eq('is_active', true).order('name_kana'),
       supabase.from('student_payments').select('*, students(name, name_kana)')
-        .eq('payment_type', 'ticket_purchase').eq('status', 'pending')
+        .eq('payment_type', 'ticket_purchase')
         .order('payment_date', { ascending: false }),
     ])
     setTicketTypes(tt ?? [])
     setStudentTickets(st ?? [])
     setStudents(s ?? [])
-    setPendingPayments(pp ?? [])
+    setTicketPayments(pp ?? [])
+    setPaymentsAvailable(!paymentError)
+    setPendingPayments((pp ?? []).filter(p => p.status === 'pending'))
     setLoading(false)
   }
 
@@ -104,22 +109,24 @@ export default function TicketsPage() {
     finally { setConfirmingId(null) }
   }
 
+  const ticketGroups = useMemo(() => splitTicketCards(studentTickets, ticketPayments, todayJST(), paymentsAvailable), [studentTickets, ticketPayments, paymentsAvailable])
+
   // 統計
   const stats = useMemo(() => {
-    const total = studentTickets.length
-    const expired = studentTickets.filter(t => t.expires_at && new Date(t.expires_at) < new Date()).length
-    const expiring = studentTickets.filter(t => {
+    const total = ticketGroups.current.length
+    const expired = ticketGroups.current.filter(t => t.expires_at && new Date(t.expires_at) < new Date()).length
+    const expiring = ticketGroups.current.filter(t => {
       if (!t.expires_at) return false
       const diff = Math.ceil((new Date(t.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
       return diff >= 0 && diff <= 30
     }).length
-    const empty = studentTickets.filter(t => t.total_count - t.used_count <= 0).length
+    const empty = ticketGroups.current.filter(t => t.total_count - t.used_count <= 0).length
     return { total, expired, expiring, empty }
-  }, [studentTickets])
+  }, [ticketGroups.current])
 
   // フィルタリング
   const filteredTickets = useMemo(() => {
-    let list = studentTickets
+    let list = tab === 'history' ? ticketGroups.history : ticketGroups.current
     if (search.trim()) {
       const q = search.trim()
       list = list.filter(t => {
@@ -136,7 +143,7 @@ export default function TicketsPage() {
     })
     if (filterExpiry === 'expired') list = list.filter(t => t.expires_at && new Date(t.expires_at) < new Date())
     return list
-  }, [studentTickets, search, filterExpiry])
+  }, [ticketGroups, tab, search, filterExpiry])
 
   // チケット種別 保存
   async function saveType() {
@@ -209,7 +216,7 @@ export default function TicketsPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">チケット管理</h1>
-          <p className="text-gray-500 text-sm mt-0.5">発行済み {stats.total} 件</p>
+          <p className="text-gray-500 text-sm mt-0.5">現在のカード {stats.total} 件 ／ 履歴 {studentTickets.length} 件</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -264,7 +271,7 @@ export default function TicketsPage() {
       {/* 統計カード */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         {[
-          { label: '発行済み', value: stats.total, icon: Ticket, color: 'bg-indigo-50 text-indigo-600', filter: 'all' },
+          { label: '現在のカード', value: stats.total, icon: Ticket, color: 'bg-indigo-50 text-indigo-600', filter: 'all' },
           { label: '有効', value: stats.total - stats.expired, icon: CheckCircle, color: 'bg-green-50 text-green-600', filter: 'active' },
           { label: '期限30日以内', value: stats.expiring, icon: Clock, color: 'bg-orange-50 text-orange-500', filter: 'expiring' },
           { label: '期限切れ', value: stats.expired, icon: AlertTriangle, color: 'bg-red-50 text-red-500', filter: 'expired' },
@@ -284,12 +291,12 @@ export default function TicketsPage() {
       </div>
 
       {/* タブ */}
-      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl mb-4 w-fit">
-        {([['issued', '発行済みチケット'], ['types', 'チケット種別']] as [Tab, string][]).map(([t, label]) => (
+      <div className="flex gap-1 bg-gray-100 p-1 rounded-xl mb-4 w-fit max-w-full overflow-x-auto">
+        {([['issued', '現在のチケット'], ['history', '購入・使用履歴'], ['types', 'チケット種別']] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+            onClick={() => { setTab(t); if (t === 'history') setFilterExpiry('all') }}
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
           >
             {label}
           </button>
@@ -297,7 +304,7 @@ export default function TicketsPage() {
       </div>
 
       {/* 発行済みチケット タブ */}
-      {tab === 'issued' && (
+      {(tab === 'issued' || tab === 'history') && (
         <>
           {/* 検索・フィルター */}
           <div className="bg-white rounded-xl shadow-sm p-3 mb-4 flex flex-col sm:flex-row gap-2">
@@ -356,24 +363,26 @@ export default function TicketsPage() {
                       <tr key={t.id} className={`hover:bg-gray-50 transition-colors ${isExpired ? 'opacity-60' : ''}`}>
                         <td className="px-4 py-3">
                           <div className="font-medium text-gray-800">{student?.name}</div>
+                          {tab === 'history' && <div className="text-xs text-gray-500">購入日 {t.purchased_at}</div>}
                           {student?.name_kana && <div className="text-xs text-gray-400">{student.name_kana}</div>}
                           <div className="text-xs text-gray-400 sm:hidden mt-0.5">{ticketType?.name}</div>
                         </td>
                         <td className="px-4 py-3 text-gray-600 hidden sm:table-cell">{ticketType?.name}</td>
                         <td className="px-4 py-3 w-32">
                           <RemainingBar used={t.used_count} total={t.total_count} />
+                          {tab === 'history' && <span className="text-xs text-gray-500">使用 {t.used_count}/{t.total_count}回</span>}
                         </td>
                         <td className="px-4 py-3 hidden md:table-cell">
                           <ExpiryBadge expiresAt={t.expires_at} />
                         </td>
                         <td className="px-4 py-3 text-gray-400 text-xs hidden lg:table-cell">{t.purchased_at}</td>
                         <td className="px-4 py-3 text-right">
-                          <button
+                          {tab !== 'history' && <button
                             onClick={() => deleteIssuedTicket(t.id, student?.name ?? '')}
                             className="text-gray-300 hover:text-red-500 p-1 rounded hover:bg-red-50 transition-colors"
                           >
                             <Trash2 size={14} />
-                          </button>
+                          </button>}
                         </td>
                       </tr>
                     )
