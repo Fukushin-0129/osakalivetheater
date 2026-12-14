@@ -28,7 +28,7 @@ type StudentSub = {
 const CASH_CATEGORIES = ['レッスン収入', '体験レッスン収入', '出演収入', '入会金', '発表会参加費', 'グッズ販売', 'その他']
 
 type CashItem = { category: string; amount: string }
-type SavedCashItem = { id: string; category: string; amount: number }
+type SavedCashItem = { id: string; category: string; amount: number; paymentId?: string }
 
 function parseJST(s: string): Date {
   const clean = s.slice(0, 16).replace(' ', 'T')
@@ -121,7 +121,7 @@ export default function AttendancePage() {
           }
           const key = `${lessonId}:${studentId}`
           if (!cashMap[key]) cashMap[key] = []
-          cashMap[key].push({ id: txn.id, category: txn.category, amount: txn.amount })
+          cashMap[key].push({ id: txn.id, category: txn.category, amount: txn.amount, paymentId: txn.description?.match(/\[ref:([0-9a-f-]+)\]/)?.[1] })
         }
         setSavedCash(cashMap)
       }
@@ -341,6 +341,7 @@ export default function AttendancePage() {
   function openEditCash(lessonId: string, studentId: string) {
     const key = `${lessonId}:${studentId}`
     const saved = savedCash[key] ?? []
+    if (saved.some(it => it.paymentId)) { alert('チケット代の入金に紐づいています。金額・日付の修正は月謝管理の支払い記録から行ってください。'); return }
     setEditCashKey(key)
     setEditCashItems(saved.map(it => ({ category: it.category, amount: String(it.amount) })))
   }

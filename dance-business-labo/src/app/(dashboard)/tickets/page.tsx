@@ -539,7 +539,7 @@ export default function TicketsPage() {
                 <input type="checkbox" checked={cashReceived} onChange={e => setCashReceived(e.target.checked)} />
                 現金受取済み・売上も記録する
               </label>
-              <p className="text-xs text-gray-500">現金受取済みなら、チケット・入金・売上をまとめて保存します。発行済みの入金は上の「現金で入金確認」を使ってください。出席時に1回分ずつ消化します。</p>
+              <p className="text-xs text-gray-500">現金受取済みなら、チケット・入金・売上をまとめて保存します。発行済みの入金は上の「現金で入金確認」を使ってください。出席時に1回分ずつ消化します。購入日の出席を先に登録していた場合も、未消化分を反映します。</p>
               {cashReceived && <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">受取金額（円）</label>
                 <input type="number" min="1" aria-label="受取金額" value={issueForm.custom_price} onChange={e => setIssueForm(f => ({ ...f, custom_price: e.target.value }))} placeholder={`通常: ${selectedTicketType?.price ?? '—'}円`} className={inputCls} />
