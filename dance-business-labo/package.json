@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:payment-pilot": "node --test scripts/test-payment-pilot.cjs",
-    "test:attendance-tickets": "node --test scripts/test-attendance-tickets.cjs"
+    "test:attendance-tickets": "node --test scripts/test-attendance-tickets.cjs",
+    "test:cash-tickets": "node scripts/test-cash-tickets.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.106.0",

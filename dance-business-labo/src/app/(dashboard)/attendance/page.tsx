@@ -672,6 +672,7 @@ export default function AttendancePage() {
                                 <JapaneseYen size={12} />
                                 {savedItems.length > 0 ? '追加入力' : '現金'}
                               </button>
+                              <Link href="/tickets" className="text-xs text-indigo-600 underline">チケット代の現金受取</Link>
                             </div>
                           )}
                         </td>
