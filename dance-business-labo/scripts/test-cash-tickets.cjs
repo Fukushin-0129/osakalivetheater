@@ -5,7 +5,7 @@ const src=fs.readFileSync(b+'/scripts/test-attendance-tickets.cjs','utf8');
 const ids={sid:'00000000-0000-0000-0000-000000000001',tid:'00000000-0000-0000-0000-000000000002',card:'00000000-0000-0000-0000-000000000003',lid:'00000000-0000-0000-0000-000000000004'};
 let schema=src.split('const schema = `')[1].split('`\nasync function run')[0].replace(/\$\{(sid|tid|card|lid)\}/g,(_,k)=>ids[k]);
 schema+='create table transactions(id uuid primary key default gen_random_uuid(),transaction_date date,type text,category text,amount integer,description text,student_id uuid); alter table student_payments add column updated_at timestamptz;';
-async function fresh(fn){let db=new PGlite();try{await db.exec(schema);await db.exec(fs.readFileSync(b+'/supabase/migrations/20261213000000_atomic_attendance_tickets.sql','utf8'));await db.exec(fs.readFileSync(b+'/supabase/migrations/20261214000000_cash_ticket_purchases.sql','utf8'));await fn(db);}finally{await db.close();}}
+async function fresh(fn){let db=new PGlite();try{await db.exec(schema);await db.exec(fs.readFileSync(b+'/supabase/migrations/20261213000000_atomic_attendance_tickets.sql','utf8'));await db.exec(fs.readFileSync(b+'/supabase/migrations/20261214000000_cash_ticket_purchases.sql','utf8'));await db.exec(fs.readFileSync(b+'/supabase/migrations/20261214010000_cash_ticket_purchase_day.sql','utf8'));await fn(db);}finally{await db.close();}}
 const sid=ids.sid,tid=ids.tid,lid=ids.lid;
 const call=(request='10000000-0000-0000-0000-000000000001', extra='')=>`select receive_cash_ticket('${request}','${sid}','2026-12-13','${tid}',4,4000${extra});`;
 async function counters(db){return (await db.query('select (select count(*) from student_tickets)::int cards,(select count(*) from student_payments)::int payments,(select count(*) from transactions)::int sales')).rows[0];}
@@ -46,5 +46,25 @@ await fresh(async db=>{
 await fresh(async db=>{
  await db.exec("set app.staff='false';");await assert.rejects(db.exec(call()),/管理者/);
  assert.deepEqual(await counters(db),{cards:1,payments:0,sales:0});console.log('PASS student cannot receive cash');
+});
+await fresh(async db=>{
+ await db.exec(`delete from student_tickets;insert into attendance(student_id,lesson_id,status) values('${sid}','${lid}','present');`);
+ await db.exec(call());
+ const used=async()=> (await db.query('select used_count from student_tickets')).rows[0].used_count;
+ assert.equal(await used(),1);await db.exec(call());assert.equal(await used(),1);
+ await db.exec("update attendance set status='absent';");assert.equal(await used(),0);
+ await db.exec("update attendance set status='present';");assert.equal(await used(),1);
+ console.log('PASS attendance before cash purchase consumes first use once and supports refund');
+});
+await fresh(async db=>{
+ await db.exec(`delete from student_tickets;insert into attendance(student_id,lesson_id,status) values('${sid}','${lid}','late');update attendance_ticket_usage set state='legacy';`);
+ await db.exec(call());assert.equal((await db.query('select used_count from student_tickets')).rows[0].used_count,1);
+ assert.equal((await db.query('select state from attendance_ticket_usage')).rows[0].state,'charged');
+ console.log('PASS first registered card reconciles same-day legacy late attendance');
+});
+await fresh(async db=>{
+ await db.exec(`insert into attendance(student_id,lesson_id,status) values('${sid}','${lid}','present');update attendance_ticket_usage set state='legacy',ticket_id=null;update attendance set ticket_used=false;`);
+ await db.exec(call());assert.equal((await db.query(`select used_count from student_tickets where id<>'${ids.card}'`)).rows[0].used_count,0);
+ console.log('PASS existing historical cards are not guessed or charged again');
 });
 })().catch(e=>{console.error(e);process.exitCode=1});
