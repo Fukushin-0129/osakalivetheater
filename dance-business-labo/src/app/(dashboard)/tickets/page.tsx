@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { TicketType, StudentTicket, Student, StudentPayment } from '@/types/database'
 import { Plus, Pencil, Trash2, Ticket, AlertTriangle, CheckCircle, Clock, Search, X, Loader2, JapaneseYen } from 'lucide-react'
 
 type Tab = 'issued' | 'types'
+const todayJST = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' })
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent'
 
@@ -54,10 +55,14 @@ export default function TicketsPage() {
   const [typeForm, setTypeForm] = useState({ name: '', total_count: '10', price: '10000', valid_days: '180' })
   const [issueForm, setIssueForm] = useState({
     student_id: '', ticket_type_id: '',
-    purchased_at: new Date().toISOString().split('T')[0],
+    purchased_at: todayJST(),
     custom_count: '', custom_price: '',
   })
 
+  const [cashReceived, setCashReceived] = useState(true)
+  const issueRequest = useRef('')
+  const confirmRequests = useRef<Record<string, { id: string; date: string }>>({})
+  const [receiptDate, setReceiptDate] = useState(todayJST)
   const supabase = createClient()
 
   async function load() {
@@ -80,14 +85,23 @@ export default function TicketsPage() {
   useEffect(() => { load() }, [])
 
   async function confirmPayment(id: string) {
+    if (confirmingId) return
+    const payment = pendingPayments.find(p => p.id === id)
+    if (!payment || !receiptDate) return
+    if (!confirm(`${receiptDate}に現金 ¥${payment.amount.toLocaleString()}を受け取った記録を保存します。チケットは追加発行しません。`)) return
     setConfirmingId(id)
-    await fetch(`/api/dashboard/payments/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'completed' }),
-    })
-    setConfirmingId(null)
-    load()
+    const request = confirmRequests.current[id] ?? { id: crypto.randomUUID(), date: receiptDate }
+    confirmRequests.current[id] = request
+    try {
+      const res = await fetch('/api/dashboard/tickets/cash', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request_id: request.id, student_id: payment.student_id, payment_id: id, payment_date: request.date }),
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || '保存できませんでした。')
+      await load()
+    } catch (error) { alert(error instanceof Error ? error.message : '保存できませんでした。') }
+    finally { setConfirmingId(null) }
   }
 
   // 統計
@@ -153,22 +167,32 @@ export default function TicketsPage() {
   // チケット発行
   async function issueTicket() {
     const tt = ticketTypes.find(t => t.id === issueForm.ticket_type_id)
-    if (!tt || !issueForm.student_id) return
-    setSaving(true)
+    if (!tt || !issueForm.student_id || saving) return
     const count = issueForm.custom_count ? Number(issueForm.custom_count) : tt.total_count
-    const expiresAt = new Date(issueForm.purchased_at)
-    expiresAt.setDate(expiresAt.getDate() + tt.valid_days)
-    await supabase.from('student_tickets').insert({
-      student_id: issueForm.student_id,
-      ticket_type_id: issueForm.ticket_type_id,
-      purchased_at: issueForm.purchased_at,
-      expires_at: expiresAt.toISOString().split('T')[0],
-      total_count: count,
-      used_count: 0,
-    })
-    setSaving(false)
-    setShowIssueModal(false)
-    load()
+    const amount = issueForm.custom_price ? Number(issueForm.custom_price) : tt.price
+    if (!Number.isInteger(count) || count < 1 || !Number.isInteger(amount) || amount < 1) { alert('回数と金額は1以上の整数で入力してください。'); return }
+    setSaving(true)
+    try {
+      if (cashReceived) {
+        if (!issueRequest.current) issueRequest.current = crypto.randomUUID()
+        const res = await fetch('/api/dashboard/tickets/cash', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ request_id: issueRequest.current, student_id: issueForm.student_id,
+            ticket_type_id: tt.id, payment_date: issueForm.purchased_at, count, amount }),
+        })
+        const result = await res.json()
+        if (!res.ok) throw new Error(result.error || '保存できませんでした。')
+      } else {
+        const expiresAt = new Date(issueForm.purchased_at)
+        expiresAt.setDate(expiresAt.getDate() + tt.valid_days)
+        const { error } = await supabase.from('student_tickets').insert({ student_id: issueForm.student_id,
+          ticket_type_id: tt.id, purchased_at: issueForm.purchased_at, expires_at: expiresAt.toISOString().split('T')[0], total_count: count, used_count: 0 })
+        if (error) throw error
+      }
+      setShowIssueModal(false)
+      await load()
+    } catch (error) { alert(error instanceof Error ? error.message : '保存できませんでした。') }
+    finally { setSaving(false) }
   }
 
   async function deleteIssuedTicket(id: string, name: string) {
@@ -195,7 +219,7 @@ export default function TicketsPage() {
             <Plus size={15} /> 種別追加
           </button>
           <button
-            onClick={() => { setIssueForm({ student_id: '', ticket_type_id: '', purchased_at: new Date().toISOString().split('T')[0], custom_count: '', custom_price: '' }); setShowIssueModal(true) }}
+            onClick={() => { issueRequest.current = crypto.randomUUID(); setCashReceived(true); setIssueForm({ student_id: '', ticket_type_id: '', purchased_at: todayJST(), custom_count: '', custom_price: '' }); setShowIssueModal(true) }}
             className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-sm font-medium shadow-sm transition-colors"
           >
             <Plus size={15} /> チケット発行
@@ -209,6 +233,9 @@ export default function TicketsPage() {
           <h2 className="font-semibold text-amber-800 mb-2 flex items-center gap-2">
             <JapaneseYen size={16} /> 入金確認待ち（{pendingPayments.length}件）
           </h2>
+          <label className="flex items-center gap-2 text-sm text-gray-600 mb-3">現金受取日
+            <input type="date" aria-label="現金受取日" value={receiptDate} onChange={e => setReceiptDate(e.target.value)} disabled={!!confirmingId} className="border rounded-lg px-2 py-1" />
+          </label>
           <ul className="space-y-2">
             {pendingPayments.map(p => {
               const student = p.students as unknown as { name: string; name_kana: string } | null
@@ -221,11 +248,11 @@ export default function TicketsPage() {
                   </div>
                   <button
                     onClick={() => confirmPayment(p.id)}
-                    disabled={confirmingId === p.id}
+                    disabled={!!confirmingId}
                     className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
                   >
                     {confirmingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
-                    入金確認
+                    現金で入金確認
                   </button>
                 </li>
               )
@@ -461,7 +488,7 @@ export default function TicketsPage() {
       {/* チケット発行モーダル */}
       {showIssueModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm">
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h2 className="text-lg font-bold text-gray-800">チケットを発行</h2>
               <button onClick={() => setShowIssueModal(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
@@ -508,8 +535,17 @@ export default function TicketsPage() {
                 </div>
               )}
 
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={cashReceived} onChange={e => setCashReceived(e.target.checked)} />
+                現金受取済み・売上も記録する
+              </label>
+              <p className="text-xs text-gray-500">現金受取済みなら、チケット・入金・売上をまとめて保存します。発行済みの入金は上の「現金で入金確認」を使ってください。出席時に1回分ずつ消化します。</p>
+              {cashReceived && <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">受取金額（円）</label>
+                <input type="number" min="1" aria-label="受取金額" value={issueForm.custom_price} onChange={e => setIssueForm(f => ({ ...f, custom_price: e.target.value }))} placeholder={`通常: ${selectedTicketType?.price ?? '—'}円`} className={inputCls} />
+              </div>}
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">購入日</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1">購入日・現金受取日</label>
                 <input
                   type="date"
                   value={issueForm.purchased_at}
@@ -536,7 +572,7 @@ export default function TicketsPage() {
                 className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white py-2.5 rounded-xl text-sm font-medium"
               >
                 {saving && <Loader2 size={14} className="animate-spin" />}
-                {saving ? '発行中...' : '発行する'}
+                {saving ? '保存中...' : cashReceived ? '現金受取・発行を記録' : '発行する'}
               </button>
             </div>
           </div>
