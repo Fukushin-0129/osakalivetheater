@@ -1,3 +1,5 @@
+import { splitTicketCards } from '@/lib/ticket-cards'
+import TicketHistory from '@/components/tickets/TicketHistory'
 import { createClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -132,6 +134,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
     { data: student },
     { data: attendance },
     { data: tickets },
+    { data: ticketPayments },
     { data: records },
     { data: stagePerformances },
     { data: curriculum, error: curriculumError },
@@ -140,6 +143,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
     supabase.from('students').select('*').eq('id', id).single(),
     supabase.from('attendance').select('*, lessons(title, scheduled_at)').eq('student_id', id),
     supabase.from('student_tickets').select('*, ticket_types(name)').eq('student_id', id).order('purchased_at', { ascending: false }),
+    supabase.from('student_payments').select('reference_id, status').eq('student_id', id).eq('payment_type', 'ticket_purchase'),
     supabase.from('student_records').select('*').eq('student_id', id).order('record_date', { ascending: false }),
     supabase.from('stage_performance_participants')
       .select('role, stage_performances(id, title, performed_at, venue)')
@@ -150,6 +154,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
   ])
 
   if (!student) notFound()
+  const ticketGroups = splitTicketCards(tickets ?? [], ticketPayments ?? [], new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), ticketPayments !== null)
 
   const curriculumNames = new Map((curriculum ?? []).map(item => [item.id, item.name]))
   const practiceVideos = (curriculum ?? []).map(item => ({
@@ -278,11 +283,11 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
 
         <div className="bg-white rounded-xl shadow-sm p-5">
           <h2 className="font-semibold text-gray-700 mb-3">チケット残数</h2>
-          {!tickets || tickets.length === 0 ? (
+          {ticketGroups.current.length === 0 ? (
             <p className="text-gray-400 text-sm">チケットなし</p>
           ) : (
             <ul className="space-y-2 text-sm">
-              {tickets.map(t => (
+              {ticketGroups.current.map(t => (
                 <li key={t.id} className="flex items-center justify-between">
                   <span className="text-gray-700">{(t.ticket_types as { name: string } | null)?.name ?? '不明'}</span>
                   <span className="font-bold text-indigo-600">{t.total_count - t.used_count}回残</span>
@@ -290,6 +295,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
               ))}
             </ul>
           )}
+          <TicketHistory cards={ticketGroups.history} />
         </div>
 
         <div className="bg-white rounded-xl shadow-sm p-5">

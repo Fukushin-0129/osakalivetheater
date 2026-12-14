@@ -1,3 +1,5 @@
+import { splitTicketCards } from '@/lib/ticket-cards'
+import TicketHistory from '@/components/tickets/TicketHistory'
 import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
 import Link from 'next/link'
 import { Ticket, FileText, Calendar, AlertTriangle, Clock, Video, Play } from 'lucide-react'
@@ -41,11 +43,12 @@ export default async function PortalPage() {
     )
   }
 
-  const [{ data: tickets }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }, { count: unreadRecords, error: unreadError }] = await Promise.all([
+  const [{ data: tickets }, { data: ticketPayments }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }, { count: unreadRecords, error: unreadError }] = await Promise.all([
     admin!.from('student_tickets')
       .select('*, ticket_types(name)')
       .eq('student_id', student.id)
       .order('expires_at'),
+    admin!.from('student_payments').select('reference_id, status').eq('student_id', student.id).eq('payment_type', 'ticket_purchase'),
     admin!.from('student_records')
       .select('*')
       .eq('student_id', student.id)
@@ -109,8 +112,9 @@ export default async function PortalPage() {
     ? Math.max(0, Math.floor((Date.now() - new Date(student.joined_at).getTime()) / (1000 * 60 * 60 * 24)))
     : null
 
-  const activeTickets = (tickets ?? []).filter(t =>
-    t.total_count - t.used_count > 0 && (!t.expires_at || new Date(t.expires_at) >= new Date())
+  const ticketGroups = splitTicketCards(tickets ?? [], ticketPayments ?? [], new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), ticketPayments !== null)
+  const activeTickets = ticketGroups.current.filter(t =>
+    !t.expires_at || new Date(t.expires_at) >= new Date()
   )
   const expiringTickets = (tickets ?? []).filter(t => {
     if (!t.expires_at) return false
@@ -293,6 +297,7 @@ export default async function PortalPage() {
             })}
           </div>
         )}
+        <TicketHistory cards={ticketGroups.history} />
       </div>
 
       {/* レッスンの様子（動画） */}

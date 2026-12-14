@@ -1,0 +1,18 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),ts=require('typescript');
+const out={};new Function('exports',ts.transpileModule(fs.readFileSync('src/lib/ticket-cards.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(out);
+const split=out.splitTicketCards;
+const old={id:'old',student_id:'a',purchased_at:'2026-11-01',created_at:'2026-11-01T10:00:00Z',total_count:4,used_count:4};
+const next={...old,id:'next',purchased_at:'2026-12-01',created_at:'2026-12-01T10:00:00Z',used_count:0};
+const today='2026-12-15';
+assert.equal(split([old],[],today).current.length,1);
+assert.deepEqual(split([old,next],[{reference_id:'next',status:'pending'}],today).current.map(t=>t.id),['old','next']);
+assert.deepEqual(split([old,next],[{reference_id:'next',status:'completed'}],today).current.map(t=>t.id),['next']);
+assert.equal(split([{...old,used_count:3},next],[],today).current.length,2);
+assert.equal(split([old,{...next,student_id:'b'}],[],today).current.length,2);
+assert.equal(split([old,{...next,purchased_at:'2026-12-16'}],[],today).current.length,2);
+assert.equal(split([old,{...next,purchased_at:old.purchased_at,created_at:'2026-11-01T11:00:00Z'}],[],today).current.length,1);
+assert.equal(split([old,next],[{reference_id:'next',status:'failed'}],today).current.length,2);
+assert.equal(split([old,next],[],today,false).current.length,2);
+const cards=[old,next],history=split(cards,[],today).history;
+assert.equal(history.length,2);assert.deepEqual(cards.map(c=>c.id),['old','next']);assert.equal(history[1].used_count,4);
+console.log('PASS: next purchase archives spent card, pending renewal stays, partial cards stay, history retained, date/student/error cases safe');
