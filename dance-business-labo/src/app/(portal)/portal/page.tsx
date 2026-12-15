@@ -1,8 +1,9 @@
 import { splitTicketCards } from '@/lib/ticket-cards'
 import TicketHistory from '@/components/tickets/TicketHistory'
+import TicketStampCard from '@/components/tickets/TicketStampCard'
 import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
 import Link from 'next/link'
-import { Ticket, FileText, Calendar, AlertTriangle, Clock, Video, Play } from 'lucide-react'
+import { Ticket, FileText, Calendar, AlertTriangle, Video, Play } from 'lucide-react'
 import { getYouTubeId } from '@/lib/youtube'
 import ReserveWidget from '@/components/portal/ReserveWidget'
 import VideoThumb from '@/components/VideoThumb'
@@ -18,13 +19,6 @@ function parseJST(s: string): Date {
   const [h, min] = (timePart ?? '00:00').split(':').map(Number)
   return new Date(y, m - 1, d, h, min)
 }
-
-const TICKET_GRADIENTS = [
-  'from-indigo-500 to-purple-500',
-  'from-pink-500 to-rose-500',
-  'from-teal-500 to-emerald-500',
-  'from-orange-400 to-amber-500',
-]
 
 export default async function PortalPage() {
   const { user, student, admin } = await getAuthenticatedPortalStudent()
@@ -271,30 +265,17 @@ export default async function PortalPage() {
         {activeTickets.length === 0 ? (
           <p className="text-gray-400 text-sm">有効なチケットがありません</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {activeTickets.map((t, i) => {
-              const remaining = t.total_count - t.used_count
-              const pct = Math.round((remaining / t.total_count) * 100)
-              const expiresAt = t.expires_at
-              const daysLeft = expiresAt ? Math.ceil((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : null
-              const gradient = TICKET_GRADIENTS[i % TICKET_GRADIENTS.length]
-              return (
-                <div key={t.id} className={`rounded-xl p-4 bg-gradient-to-br ${gradient} text-white shadow-sm`}>
-                  <p className="text-xs text-white/80 truncate">{(t.ticket_types as { name: string } | null)?.name ?? '—'}</p>
-                  <p className="text-2xl font-bold mt-1">
-                    {remaining}<span className="text-xs font-normal text-white/70">/{t.total_count}回</span>
-                  </p>
-                  <div className="h-1.5 bg-white/25 rounded-full mt-2.5">
-                    <div className="h-1.5 bg-white rounded-full transition-all" style={{ width: `${pct}%` }} />
-                  </div>
-                  {daysLeft !== null && (
-                    <p className="text-[11px] text-white/80 mt-1.5 flex items-center gap-1">
-                      <Clock size={10} /> {daysLeft <= 30 ? `あと${daysLeft}日` : expiresAt}
-                    </p>
-                  )}
-                </div>
-              )
-            })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {activeTickets.map(t => (
+              <TicketStampCard
+                key={t.id}
+                name={(t.ticket_types as { name: string } | null)?.name ?? 'レッスンチケット'}
+                totalCount={t.total_count}
+                usedCount={t.used_count}
+                purchasedAt={t.purchased_at}
+                expiresAt={t.expires_at}
+              />
+            ))}
           </div>
         )}
         <TicketHistory cards={ticketGroups.history} />
