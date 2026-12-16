@@ -1,6 +1,7 @@
 import { splitTicketCards } from '@/lib/ticket-cards'
 import TicketHistory from '@/components/tickets/TicketHistory'
 import TicketStampCard from '@/components/tickets/TicketStampCard'
+import TicketDetailsLink from '@/components/tickets/TicketDetailsLink'
 import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
 import Link from 'next/link'
 import { Ticket, FileText, Calendar, AlertTriangle, Video, Play } from 'lucide-react'
@@ -143,32 +144,28 @@ export default async function PortalPage() {
         ) : (
           <div className="flex w-full aspect-[4/5] items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600 text-6xl sm:aspect-[16/9]">🕺</div>
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+        <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-white/20 bg-black/35 p-4 text-white sm:inset-x-auto sm:right-6 sm:w-80 sm:p-5">
           <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/70">Dance Labo Member</p>
           <h2 className="text-2xl font-bold drop-shadow-sm sm:text-3xl">{student.name} さん</h2>
           <p className="mt-1 text-xs text-white/80">
             通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
           </p>
-          <a href="#my-tickets" className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/40 bg-white/90 px-4 py-3 text-indigo-950 shadow-sm backdrop-blur-sm sm:max-w-sm">
+          <TicketDetailsLink className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/40 bg-white/15 px-3 py-2 text-white hover:bg-white/25">
             <span className="flex items-center gap-2 text-sm font-semibold"><Ticket size={18} />{previewTestTickets ? 'チケット（テスト）' : '持っているチケット'}</span>
             <span className="shrink-0 text-sm">残り <strong className="text-2xl">{summaryRemaining}</strong> 回 <span aria-hidden="true">→</span></span>
-          </a>
+          </TicketDetailsLink>
           {!unreadError && !!unreadRecords && (
-            <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-indigo-950/80 px-3 py-2 text-xs text-white sm:max-w-sm">
+            <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs text-white sm:max-w-sm">
               <FileText size={15} className="shrink-0" /> カルテが更新されました（未読{unreadRecords}件） →
             </Link>
           )}
         </div>
       </section>
       {/* チケット残数 */}
-      <div id="my-tickets" className="scroll-mt-20 bg-white rounded-xl shadow-sm p-5 mb-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-gray-700 flex items-center gap-2"><Ticket size={16} className="text-indigo-500" /> チケット残数</h2>
-          <Link href="/portal/reserve" className="text-xs text-indigo-600 hover:underline">レッスン予約 →</Link>
-        </div>
+      <details id="my-tickets" className="group scroll-mt-20 bg-white rounded-xl shadow-sm p-5 mb-4 open:[&_summary]:mb-4">
+        <summary className="cursor-pointer font-semibold text-gray-700">チケットの画像・利用履歴を見る</summary>
         {activeTickets.length === 0 ? (
-          <p className="text-gray-400 text-sm">有効なチケットがありません</p>
+          <p className="text-gray-400 text-sm">現在、通常のレッスンで使えるチケットはありません。</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {activeTickets.map(t => (
@@ -202,15 +199,14 @@ export default async function PortalPage() {
           <p className="mt-3 text-xs text-gray-500">テスト購入分を読み込めませんでした。</p>
         )}
         <TicketHistory cards={ticketGroups.history} />
-      </div>
-
       {showPaymentTest && (
         <Link href="/portal/billing/test" prefetch={false}
-          className="mb-4 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          className="mt-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
           <span className="block font-semibold">福山さん専用・チケット購入（テスト）</span>
           <span className="text-sm">購入・決済完了・チケット残数・購入履歴を確認する →</span>
         </Link>
       )}
+      </details>
       {/* 期限切れ警告 */}
       {expiringTickets.length > 0 && (
         <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-4 flex items-start gap-3">
