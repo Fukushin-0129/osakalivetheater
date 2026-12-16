@@ -68,7 +68,7 @@ export default function TicketStampCard({
           )
         })}
         <text x="28" y={height - 20} fill={palette.ink} fontSize="14">
-          {total > visibleSlots ? `最初の${visibleSlots}回を表示・残り回数は上の数字をご確認ください` : remaining === 0 ? '使い切りました。次回のご購入をお願いします。' : 'レッスンに参加するとスタンプが増えます'}
+          {total > visibleSlots ? `最初の${visibleSlots}回を表示・残り回数は上の数字をご確認ください` : remaining === 0 ? '使い切りました。次回のご購入をお願いします。' : '参加の印が増え、残り回数が減ります'}
         </text>
       </svg>
       <p className="mt-2 text-xs text-gray-500 flex flex-wrap gap-x-3 gap-y-1">

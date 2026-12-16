@@ -122,6 +122,11 @@ export default async function PortalPage() {
     return diff >= 0 && diff <= 30 && t.total_count - t.used_count > 0
   })
 
+  const remainingTickets = activeTickets.reduce((sum, ticket) =>
+    sum + Math.max(0, ticket.total_count - (ticket.used_count ?? 0)), 0)
+  const previewTestTickets = remainingTickets === 0 && showPaymentTest && !!testLedger?.tickets
+  const summaryRemaining = previewTestTickets ? testLedger!.tickets : remainingTickets
+
   // プライベートバケットの署名付きURL（1時間有効）
   const avatarSignedUrl: string | null = student.avatar_url?.startsWith('http')
     ? student.avatar_url
@@ -129,9 +134,35 @@ export default async function PortalPage() {
 
   return (
     <div>
-      <h1 className="mb-3 text-lg font-bold text-gray-800">{student.name} さんのホーム</h1>
+      <h1 className="sr-only">{student.name} さんのホーム</h1>
+      {/* アーティスト写真を主役に、残数とお知らせを重ねる */}
+      <section aria-label="プロフィールとお知らせ" className="relative isolate mb-4 overflow-hidden rounded-2xl bg-black shadow-lg">
+        {avatarSignedUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarSignedUrl} alt={student.name} className="w-full aspect-[4/5] object-contain sm:aspect-[16/9] sm:max-h-[520px]" />
+        ) : (
+          <div className="flex w-full aspect-[4/5] items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600 text-6xl sm:aspect-[16/9]">🕺</div>
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/10 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+          <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/70">Dance Labo Member</p>
+          <h2 className="text-2xl font-bold drop-shadow-sm sm:text-3xl">{student.name} さん</h2>
+          <p className="mt-1 text-xs text-white/80">
+            通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
+          </p>
+          <a href="#my-tickets" className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/40 bg-white/90 px-4 py-3 text-indigo-950 shadow-sm backdrop-blur-sm sm:max-w-sm">
+            <span className="flex items-center gap-2 text-sm font-semibold"><Ticket size={18} />{previewTestTickets ? 'チケット（テスト）' : '持っているチケット'}</span>
+            <span className="shrink-0 text-sm">残り <strong className="text-2xl">{summaryRemaining}</strong> 回 <span aria-hidden="true">→</span></span>
+          </a>
+          {!unreadError && !!unreadRecords && (
+            <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-indigo-950/80 px-3 py-2 text-xs text-white sm:max-w-sm">
+              <FileText size={15} className="shrink-0" /> カルテが更新されました（未読{unreadRecords}件） →
+            </Link>
+          )}
+        </div>
+      </section>
       {/* チケット残数 */}
-      <div className="bg-white rounded-xl shadow-sm p-5 mb-4">
+      <div id="my-tickets" className="scroll-mt-20 bg-white rounded-xl shadow-sm p-5 mb-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-700 flex items-center gap-2"><Ticket size={16} className="text-indigo-500" /> チケット残数</h2>
           <Link href="/portal/reserve" className="text-xs text-indigo-600 hover:underline">レッスン予約 →</Link>
@@ -180,71 +211,6 @@ export default async function PortalPage() {
           <span className="text-sm">購入・決済完了・チケット残数・購入履歴を確認する →</span>
         </Link>
       )}
-      {!unreadError && !!unreadRecords && (
-        <Link href="/portal/records" prefetch={false}
-          className="mb-4 block rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-800">
-          <span className="block font-semibold">カルテが更新されました</span>
-          <span className="text-sm">未読の記録が{unreadRecords}件あります。カルテを見る →</span>
-        </Link>
-      )}
-      {/* あいさつ・プロフィール（雑誌風メインビジュアル） */}
-      {/* スマホ: 全面写真にテキストを重ねる */}
-      <div className="relative overflow-hidden rounded-2xl mb-6 shadow-lg bg-gray-200 sm:hidden">
-        {avatarSignedUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarSignedUrl} alt={student.name} className="w-full aspect-[4/5] object-contain bg-black" />
-        ) : (
-          <div className="w-full aspect-[4/5] bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center text-6xl">🕺</div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-white/70 mb-1">Dance Labo Member</p>
-          <h2 className="text-2xl font-bold drop-shadow-sm truncate">{student.name} さん</h2>
-          {student.name_kana && <p className="text-xs text-white/70 mt-0.5">{student.name_kana}</p>}
-          <div className="flex gap-4 mt-3">
-            <div>
-              <span className="text-lg font-bold">{attendedCount}</span>
-              <span className="text-[11px] text-white/70 ml-1">回 通算レッスン</span>
-            </div>
-            {daysSinceJoined !== null && (
-              <div>
-                <span className="text-lg font-bold">{daysSinceJoined}</span>
-                <span className="text-[11px] text-white/70 ml-1">日目</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* PC: 雑誌の見開きのように、全身が見える写真とテキストを左右に配置 */}
-      <div className="hidden sm:flex overflow-hidden rounded-2xl mb-6 shadow-lg bg-gray-900">
-        <div className="w-64 min-h-80 flex-shrink-0 bg-black flex items-center justify-center">
-          {avatarSignedUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarSignedUrl} alt={student.name} className="w-full h-full object-contain" />
-          ) : (
-            <div className="w-full aspect-[3/4] bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center text-6xl">🕺</div>
-          )}
-        </div>
-        <div className="flex-1 bg-gradient-to-br from-indigo-700 to-purple-700 text-white p-8 flex flex-col justify-center">
-          <p className="text-xs uppercase tracking-[0.3em] text-indigo-200 mb-2">Dance Labo Member</p>
-          <h2 className="text-4xl font-bold drop-shadow-sm">{student.name} さん</h2>
-          {student.name_kana && <p className="text-sm text-indigo-200 mt-1">{student.name_kana}</p>}
-          <div className="flex gap-8 mt-6 pt-6 border-t border-white/20">
-            <div>
-              <span className="text-3xl font-bold">{attendedCount}</span>
-              <span className="text-sm text-indigo-200 ml-1.5">回 通算レッスン</span>
-            </div>
-            {daysSinceJoined !== null && (
-              <div>
-                <span className="text-3xl font-bold">{daysSinceJoined}</span>
-                <span className="text-sm text-indigo-200 ml-1.5">日目</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* 期限切れ警告 */}
       {expiringTickets.length > 0 && (
         <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-4 flex items-start gap-3">
