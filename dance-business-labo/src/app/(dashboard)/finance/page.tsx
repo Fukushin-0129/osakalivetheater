@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import CategoryManager from '@/components/finance/CategoryManager'
+import { summarizeFinanceCategories, type FinanceCategory } from '@/lib/finance-categories'
 import type { Transaction, Student } from '@/types/database'
 import { Plus, Trash2, TrendingUp, TrendingDown, DollarSign, X, Loader2, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 
@@ -131,6 +133,20 @@ type YearlyTotal = { year: number; income: number; expense: number }
 
 export default function FinancePage() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [categories, setCategories] = useState<FinanceCategory[]>([])
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false)
+  const [categoryError, setCategoryError] = useState('')
+  const [showCategoryManager, setShowCategoryManager] = useState(false)
+  const incomeCategories = categoriesLoaded ? categories.filter(c => c.type === 'income' && c.is_active).map(c => c.name) : INCOME_CATEGORIES
+  const expenseCategories = categoriesLoaded ? categories.filter(c => c.type === 'expense' && c.is_active).map(c => c.name) : EXPENSE_CATEGORIES
+
+  useEffect(() => {
+    fetch('/api/dashboard/finance/categories').then(async response => {
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || '費目を読み込めませんでした。')
+      setCategories(result.data); setCategoriesLoaded(true)
+    }).catch(error => setCategoryError(error instanceof Error ? error.message : '費目を読み込めませんでした。'))
+  }, [])
   const [studentMap, setStudentMap] = useState<Map<number, string>>(new Map())
   const [allYearlyTotals, setAllYearlyTotals] = useState<YearlyTotal[]>([])
   const [loading, setLoading] = useState(true)
@@ -292,20 +308,14 @@ export default function FinancePage() {
 
   const maxAmount = Math.max(...monthlyData.map(m => Math.max(m.income, m.expense)), 1)
 
-  const categoryBreakdown = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const t of transactions) {
-      map[t.category] = (map[t.category] ?? 0) + t.amount
-    }
-    return Object.entries(map).sort((a, b) => b[1] - a[1])
-  }, [transactions])
+  const categoryBreakdown = useMemo(() => summarizeFinanceCategories(transactions), [transactions])
 
   const availableYears = Array.from({ length: new Date().getFullYear() - 2002 + 5 }, (_, i) => 2002 + i)
 
   return (
     <div>
       {/* ヘッダー */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-gray-800">損益管理</h1>
           <select
@@ -316,7 +326,8 @@ export default function FinancePage() {
             {availableYears.map(y => <option key={y} value={y}>{y}年</option>)}
           </select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setShowCategoryManager(true)} disabled={!categoriesLoaded} className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-medium text-indigo-700 disabled:opacity-50">費目管理</button>
           <button
             onClick={() => {
               setLessonForm(initLessonForm())
@@ -328,7 +339,7 @@ export default function FinancePage() {
           </button>
           <button
             onClick={() => {
-              setForm({ transaction_date: new Date().toISOString().split('T')[0], type: 'income', category: INCOME_CATEGORIES[0], amount: '', description: '', lesson_date: '' })
+              setForm({ transaction_date: new Date().toISOString().split('T')[0], type: 'income', category: incomeCategories[0], amount: '', description: '', lesson_date: '' })
               setShowModal(true)
             }}
             className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-sm transition-colors"
@@ -337,6 +348,7 @@ export default function FinancePage() {
           </button>
         </div>
       </div>
+      {categoryError && <p role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{categoryError} ページを再読み込みしてください。</p>}
 
       {/* サマリーカード */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -466,12 +478,12 @@ export default function FinancePage() {
             <p className="text-gray-400 text-sm">データなし</p>
           ) : (
             <div className="space-y-2">
-              {categoryBreakdown.map(([cat, amt]) => {
-                const isIncome = INCOME_CATEGORIES.includes(cat)
+              {categoryBreakdown.map(({ category: cat, amount: amt, type }) => {
+                const isIncome = type === 'income'
                 const total = isIncome ? income : expense
                 const pct = total > 0 ? Math.round((amt / total) * 100) : 0
                 return (
-                  <div key={cat}>
+                  <div key={`${type}:${cat}`}>
                     <div className="flex items-center justify-between text-sm mb-1">
                       <div className="flex items-center gap-2">
                         <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${CATEGORY_COLORS[cat] ?? 'bg-gray-400'}`} />
@@ -739,7 +751,7 @@ export default function FinancePage() {
                   {[{ v: 'income', l: '収入' }, { v: 'expense', l: '支出' }].map(opt => (
                     <button
                       key={opt.v}
-                      onClick={() => setEditForm(f => ({ ...f, type: opt.v, category: opt.v === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0] }))}
+                      onClick={() => setEditForm(f => ({ ...f, type: opt.v, category: opt.v === 'income' ? incomeCategories[0] : expenseCategories[0] }))}
                       className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${editForm.type === opt.v ? (opt.v === 'income' ? 'bg-green-500 text-white' : 'bg-red-500 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                     >
                       {opt.l}
@@ -750,7 +762,7 @@ export default function FinancePage() {
               <div>
                 <label className="text-xs font-medium text-gray-600">カテゴリ</label>
                 <select value={editForm.category} onChange={e => setEditForm(f => ({ ...f, category: e.target.value }))} className={`mt-1 ${inputCls}`}>
-                  {(editForm.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
+                  {Array.from(new Set([...(editForm.type === 'income' ? incomeCategories : expenseCategories), editForm.category])).map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
@@ -777,6 +789,9 @@ export default function FinancePage() {
         </div>
       )}
 
+      {showCategoryManager && <CategoryManager categories={categories} onClose={() => setShowCategoryManager(false)} onSaved={category => {
+        setCategories(current => current.some(c => c.id === category.id) ? current.map(c => c.id === category.id ? category : c) : [...current, category])
+      }} />}
       {/* 明細追加モーダル */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -796,7 +811,7 @@ export default function FinancePage() {
                   {[{ v: 'income', l: '収入' }, { v: 'expense', l: '支出' }].map(opt => (
                     <button
                       key={opt.v}
-                      onClick={() => setForm(f => ({ ...f, type: opt.v, category: opt.v === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0] }))}
+                      onClick={() => setForm(f => ({ ...f, type: opt.v, category: opt.v === 'income' ? incomeCategories[0] : expenseCategories[0] }))}
                       className={`flex-1 py-2 rounded-xl text-sm font-medium transition-colors ${form.type === opt.v ? (opt.v === 'income' ? 'bg-green-500 text-white' : 'bg-red-500 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                     >
                       {opt.l}
@@ -807,7 +822,7 @@ export default function FinancePage() {
               <div>
                 <label className="text-xs font-medium text-gray-600">カテゴリ</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className={`mt-1 ${inputCls}`}>
-                  {(form.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
+                  {(form.type === 'income' ? incomeCategories : expenseCategories).map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
