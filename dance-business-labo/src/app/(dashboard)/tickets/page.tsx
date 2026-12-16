@@ -93,7 +93,13 @@ export default function TicketsPage() {
     if (confirmingId) return
     const payment = pendingPayments.find(p => p.id === id)
     if (!payment || !receiptDate) return
-    if (!confirm(`${receiptDate}に現金 ¥${payment.amount.toLocaleString()}を受け取った記録を保存します。チケットは追加発行しません。`)) return
+    if (payment.subsidy_amount > 0) {
+      alert('助成クーポンの記録があります。「支払い・助成金の詳細」で確認してください。')
+      return
+    }
+    const linkedTicket = studentTickets.find(t => t.id === payment.reference_id && t.student_id === payment.student_id)
+    const studentName = students.find(s => s.id === payment.student_id)?.name ?? payment.students?.name ?? '生徒'
+    if (!confirm(`${studentName}さん\nチケット購入日（台帳）：${linkedTicket?.purchased_at ?? '紐づけなし'}\n支払い記録日：${payment.payment_date.slice(0, 10)}\n照合番号：${payment.id.slice(0, 8)}\n\n${receiptDate}に現金 ¥${payment.amount.toLocaleString()}を受け取った記録を保存します。助成クーポンや銀行振込の確認には使わないでください。チケットは追加発行しません。`)) return
     setConfirmingId(id)
     const request = confirmRequests.current[id] ?? { id: crypto.randomUUID(), date: receiptDate }
     confirmRequests.current[id] = request
@@ -240,27 +246,41 @@ export default function TicketsPage() {
           <h2 className="font-semibold text-amber-800 mb-2 flex items-center gap-2">
             <JapaneseYen size={16} /> 入金確認待ち（{pendingPayments.length}件）
           </h2>
-          <label className="flex items-center gap-2 text-sm text-gray-600 mb-3">現金受取日
+          <p className="mb-3 text-xs text-amber-900">下の2つの日付は台帳の記録です。実際の入金日とは異なる場合があります。現金以外・助成金の入金確認は各行の詳細から行ってください。</p>
+          <label className="flex flex-wrap items-center gap-2 text-sm text-gray-600 mb-3">現金受取日
             <input type="date" aria-label="現金受取日" value={receiptDate} onChange={e => setReceiptDate(e.target.value)} disabled={!!confirmingId} className="border rounded-lg px-2 py-1" />
           </label>
           <ul className="space-y-2">
             {pendingPayments.map(p => {
               const student = p.students as unknown as { name: string; name_kana: string } | null
+              const linkedTicket = studentTickets.find(t => t.id === p.reference_id && t.student_id === p.student_id)
+              const ticketName = ticketTypes.find(t => t.id === linkedTicket?.ticket_type_id)?.name
+              const subsidyProgram = students.find(s => s.id === p.student_id)?.subsidy_program
               return (
-                <li key={p.id} className="flex items-center justify-between bg-white rounded-lg px-3 py-2 text-sm">
-                  <div>
-                    <span className="font-medium text-gray-800">{student?.name}</span>
-                    <span className="text-gray-400 ml-2">¥{p.amount.toLocaleString()}</span>
-                    {p.notes && <span className="text-gray-400 ml-2 text-xs">{p.notes}</span>}
+                <li key={p.id} className="flex flex-col gap-3 bg-white rounded-lg p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="font-semibold text-gray-800">{student?.name}</span>
+                      <span className="font-semibold text-gray-800">¥{p.amount.toLocaleString()}</span>
+                      <span className="text-xs text-amber-800">{p.subsidy_amount > 0 ? `助成クーポン ¥${p.subsidy_amount.toLocaleString()}充当` : '支払方法未確認'}</span>
+                    </div>
+                    <p className="mt-1 font-medium text-gray-800">チケット購入日（台帳）：{linkedTicket?.purchased_at ?? '紐づけなし・要確認'}</p>
+                    <p className="mt-1 text-xs text-gray-600">支払い記録日：{p.payment_date.slice(0, 10)} ／ 照合番号：{p.id.slice(0, 8)}</p>
+                    {ticketName && <p className="mt-1 text-xs text-gray-600">{ticketName}{linkedTicket ? ` ／ 使用 ${linkedTicket.used_count}/${linkedTicket.total_count}回` : ''}</p>}
+                    {p.notes && <p className="mt-1 break-words text-xs text-gray-500">メモ：{p.notes}</p>}
+                    {subsidyProgram && <p className="mt-1 text-xs text-amber-800">助成対象：{subsidyProgram}（この支払いへの充当は詳細で確認）</p>}
                   </div>
-                  <button
-                    onClick={() => confirmPayment(p.id)}
-                    disabled={!!confirmingId}
-                    className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
-                  >
-                    {confirmingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
-                    現金で入金確認
-                  </button>
+                  <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                    <a href={`/subscriptions?payment_id=${encodeURIComponent(p.id)}`} className="text-xs font-medium text-indigo-700 underline">支払い・助成金の詳細 →</a>
+                    {!(p.subsidy_amount > 0) && <button
+                      onClick={() => confirmPayment(p.id)}
+                      disabled={!!confirmingId}
+                      className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white px-3 py-2 rounded-lg text-xs font-medium"
+                    >
+                      {confirmingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle size={12} />}
+                      現金受取を記録
+                    </button>}
+                  </div>
                 </li>
               )
             })}
@@ -548,7 +568,7 @@ export default function TicketsPage() {
                 <input type="checkbox" checked={cashReceived} onChange={e => setCashReceived(e.target.checked)} />
                 現金受取済み・売上も記録する
               </label>
-              <p className="text-xs text-gray-500">現金受取済みなら、チケット・入金・売上をまとめて保存します。発行済みの入金は上の「現金で入金確認」を使ってください。出席時に1回分ずつ消化します。購入日の出席を先に登録していた場合も、未消化分を反映します。</p>
+              <p className="text-xs text-gray-500">現金受取済みなら、チケット・入金・売上をまとめて保存します。発行済みの入金は上の「現金受取を記録」を使ってください。出席時に1回分ずつ消化します。購入日の出席を先に登録していた場合も、未消化分を反映します。</p>
               {cashReceived && <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">受取金額（円）</label>
                 <input type="number" min="1" aria-label="受取金額" value={issueForm.custom_price} onChange={e => setIssueForm(f => ({ ...f, custom_price: e.target.value }))} placeholder={`通常: ${selectedTicketType?.price ?? '—'}円`} className={inputCls} />
