@@ -110,7 +110,7 @@ export default function PaymentHistoryTab({ initialPaymentId }: { initialPayment
                 : f === 'completed'
                   ? '完済'
                   : f === 'pending'
-                    ? '未払い'
+                    ? '確認未'
                     : '失敗'}
             </button>
           ))}
@@ -175,7 +175,7 @@ export default function PaymentHistoryTab({ initialPaymentId }: { initialPayment
                       {payment.status === 'completed'
                         ? '完済'
                         : payment.status === 'pending'
-                          ? '未払い'
+                          ? '確認未'
                           : '失敗'}
                     </span>
                   </td>

@@ -141,7 +141,7 @@ export default function NewPaymentModal({
             <label className="block text-xs font-medium text-gray-600 mb-1">ステータス</label>
             <select value={status} onChange={e => setStatus(e.target.value as PaymentStatus)} className={inputCls}>
               <option value="completed">完済</option>
-              <option value="pending">未払い</option>
+              <option value="pending">確認未</option>
               <option value="failed">失敗</option>
             </select>
           </div>
