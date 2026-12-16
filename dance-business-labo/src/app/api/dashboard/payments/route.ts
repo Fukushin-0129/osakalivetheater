@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { requireStaff } from '@/lib/supabase/require-staff'
 import { NextRequest, NextResponse } from 'next/server'
+import { subsidyReceiptPatch } from '@/lib/subsidy-receipt'
 
 const PAYMENT_TYPE_CATEGORY: Record<string, string> = {
   ticket_purchase: 'チケット販売',
@@ -67,8 +68,6 @@ export async function POST(req: NextRequest) {
       reference_id,
       status,
       notes,
-      subsidy_amount,
-      subsidy_received,
     } = body
 
     if (!student_id || !amount || !payment_date || !payment_type) {
@@ -79,6 +78,13 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       )
+    }
+
+    let subsidyPatch
+    try {
+      subsidyPatch = subsidyReceiptPatch({ amount, subsidy_amount: 0, subsidy_received: false }, body, new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }))
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : '入金日の入力を確認してください。' }, { status: 400 })
     }
 
     const { data, error } = await supabase
@@ -92,8 +98,7 @@ export async function POST(req: NextRequest) {
           reference_id: reference_id || null,
           status: status || 'completed',
           notes: notes || null,
-          subsidy_amount: subsidy_amount || 0,
-          subsidy_received: subsidy_received || false,
+          ...subsidyPatch,
         },
       ])
       .select('*, students(name)')

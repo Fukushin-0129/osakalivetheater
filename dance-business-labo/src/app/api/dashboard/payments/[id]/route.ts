@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { requireStaff } from '@/lib/supabase/require-staff'
 import { NextRequest, NextResponse } from 'next/server'
+import { subsidyReceiptPatch } from '@/lib/subsidy-receipt'
 
 export async function GET(
   req: NextRequest,
@@ -53,13 +54,21 @@ export async function PUT(
 
     const { id } = await params
     const body = await req.json()
-    const { status, amount, payment_date, payment_type, notes, subsidy_amount, subsidy_received } = body
+    const { status, amount, payment_date, payment_type, notes } = body
 
     const { data: before } = await supabase
       .from('student_payments')
       .select('*, students(name)')
       .eq('id', id)
       .single()
+
+    if (!before) return NextResponse.json({ error: '支払いが見つかりません。' }, { status: 404 })
+    let subsidyPatch
+    try {
+      subsidyPatch = subsidyReceiptPatch(before, body, new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }))
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : '入金日の入力を確認してください。' }, { status: 400 })
+    }
 
     const update: Record<string, unknown> = {
       status,
@@ -69,8 +78,7 @@ export async function PUT(
     }
     if (payment_date !== undefined) update.payment_date = payment_date
     if (payment_type !== undefined) update.payment_type = payment_type
-    if (subsidy_amount !== undefined) update.subsidy_amount = subsidy_amount
-    if (subsidy_received !== undefined) update.subsidy_received = subsidy_received
+    Object.assign(update, subsidyPatch)
 
     const { data, error } = await supabase
       .from('student_payments')
@@ -81,6 +89,11 @@ export async function PUT(
     if (error) throw error
 
     const payment = data?.[0]
+    if (!payment) return NextResponse.json({ error: '保存結果を確認できませんでした。' }, { status: 500 })
+    // A receipt-date update must not rewrite or duplicate the lesson revenue ledger.
+    if (![status, amount, payment_date, payment_type, notes].some(value => value !== undefined)) {
+      return NextResponse.json({ data: payment })
+    }
     const studentName = (before?.students as { name: string } | null)?.name ?? ''
 
     if (payment && before) {

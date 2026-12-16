@@ -261,6 +261,7 @@ export type StudentPayment = {
   notes: string | null
   subsidy_amount: number
   subsidy_received: boolean
+  subsidy_received_date: string | null
   created_at: string
   updated_at: string
   students?: Student
