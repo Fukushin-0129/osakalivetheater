@@ -75,7 +75,8 @@ function SubsidyCell({
   )
 }
 
-export default function PaymentHistoryTab() {
+export default function PaymentHistoryTab({ initialPaymentId }: { initialPaymentId?: string }) {
+  const [focusedPaymentId, setFocusedPaymentId] = useState(initialPaymentId)
   const [payments, setPayments] = useState<PaymentRow[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [loading, setLoading] = useState(true)
@@ -147,12 +148,20 @@ export default function PaymentHistoryTab() {
       .catch(() => {})
   }, [])
 
+  const visiblePayments = focusedPaymentId ? payments.filter(p => p.id === focusedPaymentId) : payments
+
   if (loading) {
     return <div className="text-center py-8 text-gray-500">読み込み中...</div>
   }
 
   return (
     <>
+      {focusedPaymentId && (
+        <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900">
+          <p>チケット管理から指定された支払いを表示しています。照合番号：{focusedPaymentId.slice(0, 8)}</p>
+          <button onClick={() => setFocusedPaymentId(undefined)} className="mt-2 text-xs font-semibold underline">すべての支払いを見る</button>
+        </div>
+      )}
       <div className="flex items-center justify-between mb-6">
         <div className="flex gap-2">
           {(['all', 'completed', 'pending', 'failed'] as const).map((f) => (
@@ -184,9 +193,9 @@ export default function PaymentHistoryTab() {
         </button>
       </div>
 
-      {payments.length === 0 ? (
+      {visiblePayments.length === 0 ? (
         <div className="text-center py-12 text-gray-400">
-          <p>支払い履歴がありません</p>
+          <p>{focusedPaymentId ? '指定された支払いが見つかりません。表示条件を「すべて」にするか、一覧で確認してください。' : '支払い履歴がありません'}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -195,7 +204,7 @@ export default function PaymentHistoryTab() {
               <tr className="border-b border-gray-200 bg-gray-50">
                 <th className="text-left px-4 py-3 font-semibold text-gray-700">生徒名</th>
                 <th className="text-left px-4 py-3 font-semibold text-gray-700">金額</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">支払い日</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-700">支払い記録日</th>
                 <th className="text-left px-4 py-3 font-semibold text-gray-700">種別</th>
                 <th className="text-left px-4 py-3 font-semibold text-gray-700">ステータス</th>
                 <th className="text-left px-4 py-3 font-semibold text-gray-700">助成クーポン</th>
@@ -203,10 +212,11 @@ export default function PaymentHistoryTab() {
               </tr>
             </thead>
             <tbody>
-              {payments.map((payment) => (
+              {visiblePayments.map((payment) => (
                 <tr key={payment.id} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3 text-gray-800 font-medium">
                     {payment.students?.name || '-'}
+                    <div className="mt-1 text-xs font-normal text-gray-500">照合番号：{payment.id.slice(0, 8)}</div>
                   </td>
                   <td className="px-4 py-3 text-gray-700 font-medium">
                     ¥{payment.amount.toLocaleString()}
