@@ -9,6 +9,7 @@ import ReserveWidget from '@/components/portal/ReserveWidget'
 import VideoThumb from '@/components/VideoThumb'
 import { practiceVideoUrl, practiceWeekStart } from '@/lib/weekly-practice'
 import { isPaymentTestOwner } from '@/lib/payment-test-policy'
+import { readTestLedger } from '@/lib/payment-test-ledger'
 
 // DBに保存されたタイムスタンプはタイムゾーンなし文字列として扱い、
 // そのまま日本時間として解釈する（UTC変換しない）
@@ -37,7 +38,9 @@ export default async function PortalPage() {
     )
   }
 
-  const [{ data: tickets }, { data: ticketPayments }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }, { count: unreadRecords, error: unreadError }] = await Promise.all([
+  const showPaymentTest = isPaymentTestOwner(user, student)
+
+  const [{ data: tickets }, { data: ticketPayments }, { data: records }, { data: reservations }, { data: attendedRows }, { data: practiceRows, error: practiceError }, { count: unreadRecords, error: unreadError }, testLedger] = await Promise.all([
     admin!.from('student_tickets')
       .select('*, ticket_types(name)')
       .eq('student_id', student.id)
@@ -63,6 +66,9 @@ export default async function PortalPage() {
       .order('curriculum_item_id'),
     admin!.from('student_records').select('id', { count: 'exact', head: true })
       .eq('student_id', student.id).not('portal_revision', 'is', null).is('portal_read_at', null),
+    showPaymentTest && user && admin
+      ? readTestLedger(admin, user.id, student.id).catch(() => null)
+      : Promise.resolve(null),
   ])
 
   type PracticeRow = { curriculum_item_id: string; curriculum_items: { name: string; video_url: string | null } | null }
@@ -123,7 +129,51 @@ export default async function PortalPage() {
 
   return (
     <div>
-      {isPaymentTestOwner(user, student) && (
+      <h1 className="mb-3 text-lg font-bold text-gray-800">{student.name} さんのホーム</h1>
+      {/* チケット残数 */}
+      <div className="bg-white rounded-xl shadow-sm p-5 mb-4">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold text-gray-700 flex items-center gap-2"><Ticket size={16} className="text-indigo-500" /> チケット残数</h2>
+          <Link href="/portal/reserve" className="text-xs text-indigo-600 hover:underline">レッスン予約 →</Link>
+        </div>
+        {activeTickets.length === 0 ? (
+          <p className="text-gray-400 text-sm">有効なチケットがありません</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {activeTickets.map(t => (
+              <TicketStampCard
+                key={t.id}
+                name={(t.ticket_types as { name: string } | null)?.name ?? 'レッスンチケット'}
+                totalCount={t.total_count}
+                usedCount={t.used_count}
+                purchasedAt={t.purchased_at}
+                expiresAt={t.expires_at}
+              />
+            ))}
+          </div>
+        )}
+        {showPaymentTest && testLedger && testLedger.tickets > 0 && (
+          <div className={activeTickets.length > 0 ? 'mt-4 border-t border-gray-100 pt-4' : 'mt-3'}>
+            <p className="mb-2 text-xs font-semibold text-amber-800">福山さん専用・テスト購入分</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <TicketStampCard
+                name="レッスンチケット（テスト）"
+                totalCount={testLedger.tickets}
+                usedCount={0}
+                purchasedAt={null}
+                expiresAt={null}
+              />
+            </div>
+            <p className="mt-2 text-xs text-amber-800">テスト専用です。通常の残数には含まれず、実際のレッスンでは使用できません。</p>
+          </div>
+        )}
+        {showPaymentTest && !testLedger && (
+          <p className="mt-3 text-xs text-gray-500">テスト購入分を読み込めませんでした。</p>
+        )}
+        <TicketHistory cards={ticketGroups.history} />
+      </div>
+
+      {showPaymentTest && (
         <Link href="/portal/billing/test" prefetch={false}
           className="mb-4 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
           <span className="block font-semibold">福山さん専用・チケット購入（テスト）</span>
@@ -149,7 +199,7 @@ export default async function PortalPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
           <p className="text-[11px] uppercase tracking-[0.2em] text-white/70 mb-1">Dance Labo Member</p>
-          <h1 className="text-2xl font-bold drop-shadow-sm truncate">{student.name} さん</h1>
+          <h2 className="text-2xl font-bold drop-shadow-sm truncate">{student.name} さん</h2>
           {student.name_kana && <p className="text-xs text-white/70 mt-0.5">{student.name_kana}</p>}
           <div className="flex gap-4 mt-3">
             <div>
@@ -178,7 +228,7 @@ export default async function PortalPage() {
         </div>
         <div className="flex-1 bg-gradient-to-br from-indigo-700 to-purple-700 text-white p-8 flex flex-col justify-center">
           <p className="text-xs uppercase tracking-[0.3em] text-indigo-200 mb-2">Dance Labo Member</p>
-          <h1 className="text-4xl font-bold drop-shadow-sm">{student.name} さん</h1>
+          <h2 className="text-4xl font-bold drop-shadow-sm">{student.name} さん</h2>
           {student.name_kana && <p className="text-sm text-indigo-200 mt-1">{student.name_kana}</p>}
           <div className="flex gap-8 mt-6 pt-6 border-t border-white/20">
             <div>
@@ -255,31 +305,6 @@ export default async function PortalPage() {
 
       {/* レッスン予約（その場で予約できる） */}
       <ReserveWidget />
-
-      {/* チケット残数 */}
-      <div className="bg-white rounded-xl shadow-sm p-5 mb-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-gray-700 flex items-center gap-2"><Ticket size={16} className="text-indigo-500" /> チケット残数</h2>
-          <Link href="/portal/reserve" className="text-xs text-indigo-600 hover:underline">レッスン予約 →</Link>
-        </div>
-        {activeTickets.length === 0 ? (
-          <p className="text-gray-400 text-sm">有効なチケットがありません</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {activeTickets.map(t => (
-              <TicketStampCard
-                key={t.id}
-                name={(t.ticket_types as { name: string } | null)?.name ?? 'レッスンチケット'}
-                totalCount={t.total_count}
-                usedCount={t.used_count}
-                purchasedAt={t.purchased_at}
-                expiresAt={t.expires_at}
-              />
-            ))}
-          </div>
-        )}
-        <TicketHistory cards={ticketGroups.history} />
-      </div>
 
       {/* レッスンの様子（動画） */}
       {recentVideos.length > 0 && (
