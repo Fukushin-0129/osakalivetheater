@@ -35,7 +35,7 @@ export function CycleAchievementEmblem() {
 
 function TapShoe({ index, completed }: { index: number; completed: boolean }) {
   const colour = `hsl(${220 - index * 220 / 13} 85% 60%)`
-  return <svg viewBox="0 0 30 50" className={`h-10 w-6 ${index % 2 ? 'translate-y-1 rotate-[12deg]' : '-rotate-[12deg]'}`} aria-hidden="true" style={{ color: colour, opacity: completed ? 1 : 0.35 }}>
+  return <svg viewBox="0 0 30 50" className={`h-auto w-full max-w-6 ${index % 2 ? 'translate-y-1 rotate-[12deg]' : '-rotate-[12deg]'}`} aria-hidden="true" style={{ color: colour, opacity: completed ? 1 : 0.35 }}>
     <path d="M13 2C5 2 2 9 3 18l5 15-1 10c0 5 14 6 15 0l-1-13 5-14C29 8 22 1 13 2Z" fill={completed ? 'currentColor' : 'transparent'} stroke="currentColor" strokeWidth="2" />
     <path d="M5 12c4-5 13-5 19 0M10 20l8 2m-8 3 8 2m-7 3 7 2" fill="none" stroke={completed ? 'white' : 'currentColor'} strokeWidth="1.5" strokeLinecap="round" />
     <path d="M7 7c3-3 11-3 14 1l-1 4H7Zm3 32h9v5h-9Z" fill={completed ? '#e2e8f0' : 'transparent'} stroke={completed ? '#94a3b8' : 'currentColor'} strokeWidth="1" />
@@ -52,7 +52,7 @@ export default function CycleBadgePreview() {
     </div>
     {stage === 'progress' ? <div className="space-y-3 text-white drop-shadow-md">
       <div className="flex items-center justify-between text-xs"><span>次の14サイクルへ</span><strong>5 / 14</strong></div>
-      <div className="grid grid-cols-7 gap-x-2 gap-y-1" role="img" aria-label="青から赤へ進む14足のタップシューズ。5サイクル達成、あと9サイクル">
+      <div className="grid grid-cols-[repeat(14,minmax(0,1fr))] gap-x-0.5 py-1" role="img" aria-label="青から赤へ進む14足のタップシューズ。5サイクル達成、あと9サイクル">
         {Array.from({length: 14}, (_, index) => <span key={index} className="flex justify-center"><TapShoe index={index} completed={index < 5} /></span>)}
       </div>
       <div className="flex items-center justify-between gap-2">
