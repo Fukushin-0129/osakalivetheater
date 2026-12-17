@@ -155,7 +155,11 @@ export default async function PortalPage() {
             <span className="flex items-center gap-2 text-sm font-semibold"><Ticket size={18} />{previewTestTickets ? 'チケット（テスト）' : '持っているチケット'}</span>
             <span className="shrink-0 text-sm">残り <strong className="text-2xl">{summaryRemaining}</strong> 回</span>
           </div>
-          <TicketParticipationBadges tickets={activeTickets} />
+          {previewTestTickets ? <div className="mt-3 rounded-xl border border-amber-200/50 bg-black/20 p-3">
+            <p className="mb-2 text-xs font-semibold text-amber-100">参加バッジの見本（テスト専用）</p>
+            <TicketParticipationBadges tickets={[{ id: 'test-badge-preview', total_count: 4, used_count: 2 }]} />
+            <p className="mt-2 text-[10px] leading-relaxed text-white/80">4回中2回参加した場合の見た目です。実際の出席・チケット残数は変更しません。</p>
+          </div> : <TicketParticipationBadges tickets={activeTickets} />}
           <TicketDetailsLink className="mt-2 block text-right text-xs text-white/80 underline underline-offset-4">チケットの詳細・履歴 →</TicketDetailsLink>
           {!unreadError && !!unreadRecords && (
             <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs text-white sm:max-w-sm">
