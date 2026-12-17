@@ -146,7 +146,7 @@ export default async function PortalPage() {
         ) : (
           <div className="flex w-full aspect-[4/5] items-center justify-center bg-gradient-to-br from-indigo-600 to-purple-600 text-6xl sm:aspect-[16/9]">🕺</div>
         )}
-        <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-white/20 bg-black/35 p-4 text-white sm:inset-x-auto sm:right-6 sm:w-80 sm:p-5">
+        <div className={`absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-white/20 ${previewTestTickets ? 'bg-black/15' : 'bg-black/35'} p-4 text-white sm:inset-x-auto sm:right-6 sm:w-80 sm:p-5`}>
           <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/70">Dance Labo Member</p>
           <h2 className="text-2xl font-bold drop-shadow-sm sm:text-3xl">{student.name} さん</h2>
           <p className="mt-1 text-xs text-white/80">
