@@ -1,5 +1,5 @@
 import { splitTicketCards } from '@/lib/ticket-cards'
-import CycleBadgePreview from '@/components/tickets/CycleBadgePreview'
+import CycleBadgePreview, { CycleAchievementEmblem } from '@/components/tickets/CycleBadgePreview'
 import TicketParticipationBadges from '@/components/tickets/TicketParticipationBadges'
 import TicketHistory from '@/components/tickets/TicketHistory'
 import TicketStampCard from '@/components/tickets/TicketStampCard'
@@ -148,7 +148,7 @@ export default async function PortalPage() {
         )}
         <div className={`absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-white/20 ${previewTestTickets ? 'bg-black/15' : 'bg-black/35'} p-4 text-white sm:inset-x-auto sm:right-6 sm:w-80 sm:p-5`}>
           <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/70">Dance Labo Member</p>
-          <h2 className="text-2xl font-bold drop-shadow-sm sm:text-3xl">{student.name} さん</h2>
+          <div className="flex items-center gap-2"><h2 className="text-2xl font-bold drop-shadow-sm sm:text-3xl">{student.name} さん</h2>{previewTestTickets && <CycleAchievementEmblem />}</div>
           <p className="mt-1 text-xs text-white/80">
             通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
           </p>
