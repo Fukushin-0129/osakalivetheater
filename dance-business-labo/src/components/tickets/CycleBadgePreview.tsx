@@ -14,13 +14,23 @@ function Medal({ grand }: { grand: boolean }) {
 }
 
 export function CycleAchievementEmblem() {
-  return <svg viewBox="0 0 48 54" className="h-10 w-9 shrink-0 drop-shadow-md" role="img" aria-label="14サイクルを2回達成した記念エンブレム（見本）">
-    <path d="m12 31-4 21 13-6 5 7 4-22m-4 0 5 22 6-7 9 4-7-22" fill="#7c3aed" />
-    <path d="m24 1 6 4 7 1 3 6 6 5-2 7 1 7-7 3-5 6-7-1-7 2-5-6-7-3 1-7-2-7 6-5 3-7 7-1Z" fill="#fbbf24" stroke="#fef3c7" />
-    <circle cx="24" cy="21" r="14" fill="#78350f" stroke="#fde68a" />
-    <path d="m15 12 4 4 5-6 5 6 4-4-2 8H17Z" fill="#fde68a" />
-    <text x="24" y="31" textAnchor="middle" fontSize="14" fontWeight="800" fill="white">2</text>
-  </svg>
+  const [count, setCount] = useState(2)
+  const elite = count >= 10
+  const jewel = count >= 5
+  return <div className="flex shrink-0 items-center gap-1">
+    <svg viewBox="0 0 80 78" className="h-14 w-14 shrink-0 drop-shadow-md" role="img" aria-label={`14サイクルを${count}回達成した記念エンブレム（見本）`}>
+      {elite && <g fill="#e2e8f0" stroke="#94a3b8" strokeWidth="0.7"><path d="M27 29 2 19l6 12-5 1 10 9-4 2 17 8Zm26 0 25-10-6 12 5 1-10 9 4 2-17 8Z" /><path d="m8 30 15 6m-9 5 10 2m48-13-15 6m9 5-10 2" stroke="#64748b" /></g>}
+      <path d="m27 47-7 28 17-8 7 10 5-30m-5 0 8 30 7-10 14 6-10-30" fill={elite ? '#be123c' : '#7c3aed'} stroke={elite ? '#fda4af' : '#c4b5fd'} strokeWidth="0.7" />
+      {jewel && <g fill="none" stroke={elite ? '#fef3c7' : '#fde68a'} strokeWidth="2"><path d="M21 61C6 48 9 27 20 20m39 41c15-13 12-34 1-41" />{[0,1,2,3,4].map(i => <g key={i}><ellipse cx={12 + i * 1.2} cy={30 + i * 5.4} rx="2" ry="4" transform={`rotate(-35 ${12+i*1.2} ${30+i*5.4})`} /><ellipse cx={68-i*1.2} cy={30+i*5.4} rx="2" ry="4" transform={`rotate(35 ${68-i*1.2} ${30+i*5.4})`} /></g>)}</g>}
+      <path d="m40 9 8 5 10 1 4 9 8 6-3 10 1 10-10 4-7 8-10-1-10 3-7-8-10-4 2-10-3-10 8-7 4-10 10-1Z" fill={elite ? '#f8fafc' : '#fbbf24'} stroke={elite ? '#cbd5e1' : '#fef3c7'} strokeWidth="2" />
+      <circle cx="40" cy="36" r="20" fill={elite ? '#881337' : jewel ? '#064e3b' : '#78350f'} stroke={elite ? '#fbbf24' : '#fde68a'} strokeWidth="2" />
+      <path d={elite ? 'm27 20 4 5 4-9 5 7 5-7 4 9 4-5-3 13H30Z' : 'm28 24 5 5 7-8 7 8 5-5-3 11H31Z'} fill="#fde68a" stroke="#d97706" strokeWidth="0.7" />
+      <text x="40" y="48" textAnchor="middle" fontSize={elite ? 19 : 21} fontWeight="800" fill="white">{count}</text>
+      {jewel && <path d="m40 54 5 4-5 6-5-6Z" fill={elite ? '#fda4af' : '#34d399'} stroke="white" strokeWidth="0.7" />}
+      {elite && <g fill="#fde68a"><path d="m40 0 1.5 4.5H46l-3.5 2.7L44 12l-4-3-4 3 1.5-4.8L34 4.5h4.5Z" /><circle cx="20" cy="12" r="2" /><circle cx="60" cy="12" r="2" /></g>}
+    </svg>
+    <label className="text-[9px] text-white/80"><span className="block">見本</span><select aria-label="達成回数のエンブレム見本" value={count} onChange={event => setCount(Number(event.target.value))} className="mt-0.5 rounded border border-white/30 bg-black/40 px-0.5 py-1 text-[10px] text-white"><option value={2}>2回</option><option value={5}>5回</option><option value={10}>10回</option></select></label>
+  </div>
 }
 
 function TapShoe({ index, completed }: { index: number; completed: boolean }) {
