@@ -1,15 +1,24 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { notFound } from 'next/navigation'
 import { cookies } from 'next/headers'
 
 const SELECTED_STUDENT_COOKIE = 'portal_student_id'
 
-export async function getAuthenticatedPortalStudent() {
+export async function getAuthenticatedPortalStudent(previewStudentId?: string) {
   const authClient = await createClient()
   const { data: { user } } = await authClient.auth.getUser()
 
   if (!user?.id) return { user: null, student: null, students: [], admin: null }
 
+  if (previewStudentId) {
+    const {data: profile} = await authClient.from('profiles').select('role').eq('id',user.id).maybeSingle()
+    if (profile?.role !== 'admin' || !/^[0-9a-f-]{36}$/i.test(previewStudentId)) notFound()
+    const admin = createAdminClient()
+    const {data: student, error} = await admin.from('students').select('id,name,name_kana,email,avatar_url,joined_at').eq('id',previewStudentId).maybeSingle()
+    if (error || !student) notFound()
+    return {user,student,students:[],admin}
+  }
   const admin = createAdminClient()
   const { data: links, error } = await admin
     .from('portal_access')
