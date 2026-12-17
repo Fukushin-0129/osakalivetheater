@@ -220,6 +220,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           <Link href={`/students?edit=${student.id}`} className="px-3 py-1.5 rounded-lg text-sm font-medium text-indigo-600 border border-indigo-200 hover:bg-indigo-50">
             編集
           </Link>
+          <Link href={`/students/${student.id}/portal`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-indigo-200 px-3 py-1.5 text-sm text-indigo-700">生徒ホームを確認</Link>
           <StudentQrCode studentName={student.name} qrToken={student.qr_token} />
         </div>
       </div>
