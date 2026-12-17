@@ -1,4 +1,5 @@
 import { splitTicketCards } from '@/lib/ticket-cards'
+import TicketParticipationBadges from '@/components/tickets/TicketParticipationBadges'
 import TicketHistory from '@/components/tickets/TicketHistory'
 import TicketStampCard from '@/components/tickets/TicketStampCard'
 import TicketDetailsLink from '@/components/tickets/TicketDetailsLink'
@@ -150,10 +151,12 @@ export default async function PortalPage() {
           <p className="mt-1 text-xs text-white/80">
             通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
           </p>
-          <TicketDetailsLink className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/40 bg-white/15 px-3 py-2 text-white hover:bg-white/25">
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/40 bg-white/15 px-3 py-2 text-white hover:bg-white/25">
             <span className="flex items-center gap-2 text-sm font-semibold"><Ticket size={18} />{previewTestTickets ? 'チケット（テスト）' : '持っているチケット'}</span>
-            <span className="shrink-0 text-sm">残り <strong className="text-2xl">{summaryRemaining}</strong> 回 <span aria-hidden="true">→</span></span>
-          </TicketDetailsLink>
+            <span className="shrink-0 text-sm">残り <strong className="text-2xl">{summaryRemaining}</strong> 回</span>
+          </div>
+          <TicketParticipationBadges tickets={activeTickets} />
+          <TicketDetailsLink className="mt-2 block text-right text-xs text-white/80 underline underline-offset-4">チケットの詳細・履歴 →</TicketDetailsLink>
           {!unreadError && !!unreadRecords && (
             <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs text-white sm:max-w-sm">
               <FileText size={15} className="shrink-0" /> カルテが更新されました（未読{unreadRecords}件） →
