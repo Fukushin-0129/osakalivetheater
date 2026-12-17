@@ -13,6 +13,25 @@ function Medal({ grand }: { grand: boolean }) {
   </svg>
 }
 
+export function CycleAchievementEmblem() {
+  return <svg viewBox="0 0 48 54" className="h-10 w-9 shrink-0 drop-shadow-md" role="img" aria-label="14サイクルを2回達成した記念エンブレム（見本）">
+    <path d="m12 31-4 21 13-6 5 7 4-22m-4 0 5 22 6-7 9 4-7-22" fill="#7c3aed" />
+    <path d="m24 1 6 4 7 1 3 6 6 5-2 7 1 7-7 3-5 6-7-1-7 2-5-6-7-3 1-7-2-7 6-5 3-7 7-1Z" fill="#fbbf24" stroke="#fef3c7" />
+    <circle cx="24" cy="21" r="14" fill="#78350f" stroke="#fde68a" />
+    <path d="m15 12 4 4 5-6 5 6 4-4-2 8H17Z" fill="#fde68a" />
+    <text x="24" y="31" textAnchor="middle" fontSize="14" fontWeight="800" fill="white">2</text>
+  </svg>
+}
+
+function TapShoe({ index, completed }: { index: number; completed: boolean }) {
+  const colour = `hsl(${220 - index * 220 / 13} 85% 60%)`
+  return <svg viewBox="0 0 30 50" className={`h-10 w-6 ${index % 2 ? 'translate-y-1 rotate-[12deg]' : '-rotate-[12deg]'}`} aria-hidden="true" style={{ color: colour, opacity: completed ? 1 : 0.35 }}>
+    <path d="M13 2C5 2 2 9 3 18l5 15-1 10c0 5 14 6 15 0l-1-13 5-14C29 8 22 1 13 2Z" fill={completed ? 'currentColor' : 'transparent'} stroke="currentColor" strokeWidth="2" />
+    <path d="M5 12c4-5 13-5 19 0M10 20l8 2m-8 3 8 2m-7 3 7 2" fill="none" stroke={completed ? 'white' : 'currentColor'} strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M7 7c3-3 11-3 14 1l-1 4H7Zm3 32h9v5h-9Z" fill={completed ? '#e2e8f0' : 'transparent'} stroke={completed ? '#94a3b8' : 'currentColor'} strokeWidth="1" />
+  </svg>
+}
+
 export default function CycleBadgePreview() {
   const [stage, setStage] = useState<'progress' | 'cycle' | 'reward'>('progress')
   const grand = stage === 'reward'
@@ -22,12 +41,9 @@ export default function CycleBadgePreview() {
       {([{ value: 'progress', label: '普段の表示' }, { value: 'cycle', label: '1サイクル達成' }, { value: 'reward', label: '14サイクル達成' }] as const).map(item => <button key={item.value} type="button" aria-pressed={stage === item.value} onClick={() => setStage(item.value)} className={`flex-1 rounded-lg px-1 py-1 text-[10px] font-semibold ${stage === item.value ? 'bg-white text-indigo-950' : 'bg-white/10 text-white'}`}>{item.label}</button>)}
     </div>
     {stage === 'progress' ? <div className="space-y-3 text-white drop-shadow-md">
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-black/15 px-2.5 py-1 text-xs font-semibold text-amber-100"><span aria-hidden="true">♛</span> 14サイクル達成 × 2</span>
-        <span className="text-xs">次の達成へ <strong>5 / 14</strong></span>
-      </div>
-      <div className="flex justify-between gap-1" role="img" aria-label="次の14サイクルのうち5サイクル達成">
-        {Array.from({length: 14}, (_, index) => <span key={index} className={`h-2.5 flex-1 rounded-full border ${index < 5 ? 'border-sky-200 bg-blue-500' : 'border-white/60 bg-transparent'}`} />)}
+      <div className="flex items-center justify-between text-xs"><span>次の14サイクルへ</span><strong>5 / 14</strong></div>
+      <div className="grid grid-cols-7 gap-x-2 gap-y-1" role="img" aria-label="青から赤へ進む14足のタップシューズ。5サイクル達成、あと9サイクル">
+        {Array.from({length: 14}, (_, index) => <span key={index} className="flex justify-center"><TapShoe index={index} completed={index < 5} /></span>)}
       </div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs">今のサイクル</span>
