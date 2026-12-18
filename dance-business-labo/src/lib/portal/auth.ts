@@ -15,14 +15,14 @@ export async function getAuthenticatedPortalStudent(previewStudentId?: string) {
     const {data: profile} = await authClient.from('profiles').select('role').eq('id',user.id).maybeSingle()
     if (profile?.role !== 'admin' || !/^[0-9a-f-]{36}$/i.test(previewStudentId)) notFound()
     const admin = createAdminClient()
-    const {data: student, error} = await admin.from('students').select('id,name,name_kana,email,avatar_url,joined_at').eq('id',previewStudentId).maybeSingle()
+    const {data: student, error} = await admin.from('students').select('id,name,name_kana,email,avatar_url,joined_at,cycle_free_trial_date').eq('id',previewStudentId).maybeSingle()
     if (error || !student) notFound()
     return {user,student,students:[],admin}
   }
   const admin = createAdminClient()
   const { data: links, error } = await admin
     .from('portal_access')
-    .select('students(id, name, name_kana, email, avatar_url, joined_at)')
+    .select('students(id, name, name_kana, email, avatar_url, joined_at, cycle_free_trial_date)')
     .eq('user_id', user.id)
 
   if (error) {
@@ -30,7 +30,7 @@ export async function getAuthenticatedPortalStudent(previewStudentId?: string) {
     return { user, student: null, students: [], admin: null }
   }
 
-  type StudentRow = { id: string; name: string; name_kana: string | null; email: string | null; avatar_url: string | null; joined_at: string | null }
+  type StudentRow = { id: string; name: string; name_kana: string | null; email: string | null; avatar_url: string | null; joined_at: string | null; cycle_free_trial_date: string | null }
   const students = ((links ?? []) as unknown as { students: StudentRow | null }[])
     .map(l => l.students)
     .filter((s): s is StudentRow => !!s)

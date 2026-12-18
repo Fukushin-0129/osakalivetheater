@@ -119,7 +119,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
 
   const countedLessons = new Set((attendedRows ?? []).filter(row => {
     const lesson = row.lessons as unknown as {scheduled_at: string} | null
-    return lesson && lesson.scheduled_at.slice(0,10) <= new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'})
+    return lesson && lesson.scheduled_at.slice(0,10) !== student.cycle_free_trial_date && lesson.scheduled_at.slice(0,10) <= new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'})
   }).map(row=>row.lesson_id)).size
   const progress = cycleProgress(countedLessons)
   const attendedCount = attendedLessonIds.length
