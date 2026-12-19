@@ -15,6 +15,7 @@ export type Student = {
   legacy_id: number | null
   is_active: boolean
   joined_at: string | null
+  cycle_free_trial_date?: string | null
   avatar_url: string | null
   goal: string | null
   qr_token: string
