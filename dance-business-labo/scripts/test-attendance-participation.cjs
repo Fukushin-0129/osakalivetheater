@@ -6,7 +6,7 @@ const schema=source.match(/const schema = \`([\s\S]*?)\`\nasync function run/)[1
 const ids={sid:'00000000-0000-0000-0000-000000000001',tid:'00000000-0000-0000-0000-000000000002',card:'00000000-0000-0000-0000-000000000003',lid:'00000000-0000-0000-0000-000000000004'}
 const fixture=schema.replace(/\$\{(sid|tid|card|lid)\}/g,(_,k)=>ids[k])
 async function run(fn) {const db=new PGlite();try{
- await db.exec(fixture+"alter table students add column cycle_free_trial_date date;")
+ await db.exec(fixture+"alter table students add column cycle_free_trial_date date; alter table attendance add constraint attendance_status_check check(status in ('present','absent','late','cancelled','substituted'));")
  await db.exec(fs.readFileSync('supabase/migrations/20261213000000_atomic_attendance_tickets.sql','utf8'))
  await db.exec(fs.readFileSync('supabase/migrations/20261219000000_attendance_participation_type.sql','utf8'))
  await fn(db)

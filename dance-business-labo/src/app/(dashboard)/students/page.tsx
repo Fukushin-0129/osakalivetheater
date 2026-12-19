@@ -754,7 +754,7 @@ export default function StudentsPage() {
                     onChange={e => setForm(f => ({ ...f, joined_at: e.target.value }))}
                     className={inputCls}
                   />
-                  <p className="mt-1 text-xs text-gray-500">体験レッスンは無料・1,000円など料金に関係なくスタンプ対象外です。体験日を入力して保存すると、その日の出席を自動で除外します。</p>
+                  <p className="mt-1 text-xs text-gray-500">体験日は参加区分の初期値に使います。各レッスンの出席管理で「通常参加／体験参加」を変更できます。体験参加は無料・有料ともスタンプ対象外です。</p>
                 </Field>
                 <Field label="参加者ID（旧システム）">
                   <input

@@ -1,5 +1,9 @@
 begin;
 lock table public.attendance in share row exclusive mode;
+-- A participation choice can be saved before attendance is confirmed.
+alter table public.attendance drop constraint attendance_status_check;
+alter table public.attendance add constraint attendance_status_check
+  check (status in ('present','absent','late','cancelled','substituted','reserved'));
 alter table public.attendance add column participation_type text
   check (participation_type in ('regular', 'trial'));
 comment on column public.attendance.participation_type is 'Per-student per-lesson participation. Trial excludes cycle stamps and ticket consumption regardless of fee; NULL retains confirmed trial-date fallback.';
