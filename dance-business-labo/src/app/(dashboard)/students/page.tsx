@@ -78,7 +78,6 @@ export default function StudentsPage() {
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Student | null>(null)
   const [form, setForm] = useState(INIT_FORM)
-  const [freeTrial, setFreeTrial] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
@@ -180,7 +179,6 @@ export default function StudentsPage() {
   function openNew() {
     setEditing(null)
     setForm(INIT_FORM)
-    setFreeTrial(true)
     setFormError(null)
     setAvatarFile(null)
     setAvatarPreview(null)
@@ -202,7 +200,6 @@ export default function StudentsPage() {
   }, [loading])
 
   function openEdit(s: Student) {
-    setFreeTrial(!!s.cycle_free_trial_date || !s.joined_at)
     setEditing(s)
     setForm({
       name: s.name,
@@ -322,7 +319,7 @@ export default function StudentsPage() {
         ...form,
         legacy_id: form.legacy_id !== '' ? Number(form.legacy_id) : null,
         joined_at: form.joined_at || null,
-        cycle_free_trial_date: freeTrial ? (form.joined_at || null) : null,
+        cycle_free_trial_date: form.joined_at || null,
         birthdate: form.birthdate || null,
         postal_code: form.postal_code || null,
         address1: form.address1 || null,
@@ -757,11 +754,7 @@ export default function StudentsPage() {
                     onChange={e => setForm(f => ({ ...f, joined_at: e.target.value }))}
                     className={inputCls}
                   />
-                  <label className="mt-2 flex items-center gap-2 text-xs text-gray-700">
-                    <input type="checkbox" checked={freeTrial} onChange={e => setFreeTrial(e.target.checked)} />
-                    無料体験（スタンプ集計から自動で除外）
-                  </label>
-                  <p className="mt-1 text-xs text-gray-500">体験日を入力すると、その日の出席をスタンプから除外します。有料体験はチェックを外してください。</p>
+                  <p className="mt-1 text-xs text-gray-500">体験レッスンは無料・1,000円など料金に関係なくスタンプ対象外です。体験日を入力して保存すると、その日の出席を自動で除外します。</p>
                 </Field>
                 <Field label="参加者ID（旧システム）">
                   <input
