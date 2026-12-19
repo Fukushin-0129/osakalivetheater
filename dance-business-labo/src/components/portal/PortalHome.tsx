@@ -1,6 +1,7 @@
 import { splitTicketCards } from '@/lib/ticket-cards'
 import CycleBadgePreview, { CycleAchievementEmblem } from '@/components/tickets/CycleBadgePreview'
 import { cycleProgress } from '@/lib/member-cycles'
+import { participationType, type ParticipationType } from '@/lib/attendance-participation'
 import TicketHistory from '@/components/tickets/TicketHistory'
 import TicketStampCard from '@/components/tickets/TicketStampCard'
 import TicketDetailsLink from '@/components/tickets/TicketDetailsLink'
@@ -25,9 +26,9 @@ function parseJST(s: string): Date {
 }
 
 async function readAllAttendance(admin: NonNullable<Awaited<ReturnType<typeof getAuthenticatedPortalStudent>>['admin']>, studentId: string) {
-  const rows: {lesson_id: string; lessons: unknown}[] = []
+  const rows: {lesson_id: string; lessons: unknown; participation_type: ParticipationType | null}[] = []
   for (let offset = 0; ; offset += 500) {
-    const {data,error} = await admin.from('attendance').select('lesson_id, lessons(scheduled_at)').eq('student_id', studentId).in('status',['present','late']).order('id').range(offset, offset+499)
+    const {data,error} = await admin.from('attendance').select('lesson_id, participation_type, lessons(scheduled_at)').eq('student_id', studentId).in('status',['present','late']).order('id').range(offset, offset+499)
     if (error) throw new Error('出席記録を読み込めませんでした。再読み込みしてください。')
     rows.push(...(data ?? []))
     if ((data ?? []).length < 500) return {data: rows}
@@ -119,7 +120,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
 
   const countedLessons = new Set((attendedRows ?? []).filter(row => {
     const lesson = row.lessons as unknown as {scheduled_at: string} | null
-    return lesson && lesson.scheduled_at.slice(0,10) !== student.cycle_free_trial_date && lesson.scheduled_at.slice(0,10) <= new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'})
+    return lesson && participationType(row.participation_type, lesson.scheduled_at.slice(0,10), student.cycle_free_trial_date) !== 'trial' && lesson.scheduled_at.slice(0,10) <= new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'})
   }).map(row=>row.lesson_id)).size
   const progress = cycleProgress(countedLessons)
   const attendedCount = attendedLessonIds.length
