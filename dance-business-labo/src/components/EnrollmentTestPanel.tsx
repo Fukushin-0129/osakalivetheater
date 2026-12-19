@@ -1,9 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import type { EnrollmentLedger } from '@/lib/enrollment-test-ledger'
 import { useRef, useState } from 'react'
 
-export default function EnrollmentTestPanel({ ready, result }: { ready: boolean; result: string }) {
+export default function EnrollmentTestPanel({ ready, result, ledger }: { ready: boolean; result: string; ledger: EnrollmentLedger | null }) {
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const attempt = useRef<string | null>(null)
@@ -29,7 +32,7 @@ export default function EnrollmentTestPanel({ ready, result }: { ready: boolean;
       <Link href="/portal/billing/test" className="text-sm text-indigo-700">← テスト決済メニューに戻る</Link>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
         <p className="font-bold">福山隆志さん限定・請求なしのテスト</p>
-        <p className="mt-2 text-sm leading-6">今回は金額とクーポンを確認する画面です。実際の請求・チケット発行・売上登録は行いません。</p>
+        <p className="mt-2 text-sm leading-6">テスト決済後、テスト専用の4回チケットと内訳を記録します。通常のチケット・売上には入りません。</p>
       </div>
       <h1 className="text-2xl font-bold text-gray-900">入会金＋4回チケットのテスト決済</h1>
       <dl className="divide-y divide-gray-100 rounded-2xl bg-white px-5 shadow-sm">
@@ -40,6 +43,19 @@ export default function EnrollmentTestPanel({ ready, result }: { ready: boolean;
       </dl>
       {result && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950">{result}</p>}
       {message && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-950">{message}</p>}
+      <button onClick={()=>router.refresh()} className="w-full rounded-xl border border-indigo-200 p-3 font-bold text-indigo-700">記録を再確認</button>
+      {ledger && <section className="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="text-xl font-bold">入会テスト専用のチケット・記録</h2>
+        <p className="text-2xl font-bold text-indigo-700">残り{ledger.tickets}回</p>
+        <p>テスト支払合計：{ledger.sales.toLocaleString()}円 ／ {ledger.purchases.length}件</p>
+        {ledger.purchases.map(order=><article key={order.session_id} className="space-y-2 border-t pt-4 text-sm">
+          <p className="font-bold">4回チケット：未使用4回</p>
+          <p>入会金 5,000円 ／ 4回チケット代 5,000円</p>
+          <p>クーポン −1,000円 ／ 支払額 9,000円（テスト）</p>
+          <p>記録日時：{order.paid_at ? new Date(order.paid_at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}) : ''}</p>
+          <p className="break-all text-xs text-gray-500">照合番号：{order.session_id}</p>
+        </article>)}
+      </section>}
       {!ready && <p role="status" className="text-sm text-amber-800">テスト接続の設定を準備中です。</p>}
       <button onClick={start} disabled={!ready || busy} className="w-full rounded-xl bg-indigo-600 px-5 py-4 font-bold text-white disabled:opacity-50">
         {busy ? '開いています…' : 'Stripeで9,000円のテスト画面を確認する'}
