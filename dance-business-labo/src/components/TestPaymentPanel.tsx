@@ -93,6 +93,7 @@ export default function TestPaymentPanel({ ready, initialLedger, initialSessionI
     <section className="mx-auto max-w-xl space-y-5">
       <Link href="/portal" className="text-sm text-indigo-700">← 生徒ホームに戻る</Link>
       <TestPurchaseNotice />
+      <Link href="/portal/billing/enrollment-test" className="block rounded-xl border border-indigo-200 bg-white p-5 font-bold text-indigo-700 shadow-sm">入会金＋4回チケット・1,000円クーポンのテスト →</Link>
       <h1 className="text-2xl font-bold text-gray-900">{initialSessionId ? '決済結果を確認しています' : 'チケットを購入する'}</h1>
       <div className="grid grid-cols-2 gap-3">
         <Link href="/portal/billing/test/tickets" className="rounded-xl border border-indigo-200 bg-white p-4 text-indigo-950 shadow-sm"><span className="block text-sm">持っているチケット</span><strong className="mt-2 block text-2xl">{ledger ? `${ledger.tickets}回分` : '確認中'}</strong><span className="mt-2 block text-sm text-indigo-700">チケットを見る →</span></Link>
