@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
+import { participationType, type ParticipationType } from '@/lib/attendance-participation'
 import { createClient } from '@/lib/supabase/client'
 import type { Lesson, Student, Attendance } from '@/types/database'
 import { ClipboardCheck, UserCheck, UserX, Clock, Ban, CheckCheck, Loader2, ChevronLeft, ChevronRight, JapaneseYen, Check, X, ArrowLeftRight, Plus, Trash2, Pencil, QrCode } from 'lucide-react'
@@ -192,6 +193,29 @@ export default function AttendancePage() {
     }
   }
 
+  function studentParticipation(studentId: string): ParticipationType {
+    const student = students.find(s => s.id === studentId)
+    const lessonDate = lessons.find(l => l.id === selectedLesson)?.scheduled_at.slice(0, 10)
+    return participationType(attendance[studentId]?.participation_type, lessonDate, student?.cycle_free_trial_date)
+  }
+
+  async function setParticipation(studentId: string, value: ParticipationType) {
+    if (!selectedLesson || savingId) return
+    setSavingId(studentId)
+    try {
+      const existing = attendance[studentId]
+      const { data, error } = await supabase.from('attendance').upsert({
+        lesson_id: selectedLesson, student_id: studentId,
+        status: existing?.status ?? 'reserved', participation_type: value,
+      }, { onConflict: 'lesson_id,student_id' }).select().single()
+      if (error) throw error
+      if (!data) throw new Error('参加区分を保存できませんでした。')
+      setAttendance(prev => ({ ...prev, [studentId]: data }))
+    } catch (error) {
+      alert(`保存できませんでした：${(error as { message?: string })?.message ?? '参加区分を保存できませんでした。'}`)
+    } finally { setSavingId(null) }
+  }
+
   async function setStatus(studentId: string, status: StatusValue) {
     if (!selectedLesson) return
     // 振替ボタンはモーダルで設定するためここでは処理しない
@@ -201,12 +225,12 @@ export default function AttendancePage() {
     try {
       const existing = attendance[studentId]
       const becomingPresent = ['present', 'late'].includes(status) && !['present', 'late'].includes(existing?.status ?? '')
-      if (existing && existing.id && existing.status === status) {
+      if (existing && existing.id && existing.status === status && !existing.participation_type) {
         const { error } = await supabase.from('attendance').delete().eq('id', existing.id)
         if (error) throw error
         setAttendance(prev => { const next = { ...prev }; delete next[studentId]; return next })
       } else {
-        const { data, error } = await supabase.from('attendance').upsert({ lesson_id: selectedLesson, student_id: studentId, status }, { onConflict: 'lesson_id,student_id' }).select().single()
+        const { data, error } = await supabase.from('attendance').upsert({ lesson_id: selectedLesson, student_id: studentId, status: existing?.status === status ? 'reserved' : status, participation_type: studentParticipation(studentId) }, { onConflict: 'lesson_id,student_id' }).select().single()
         if (error) throw error
         if (!data) throw new Error('出席を保存できませんでした。')
         setAttendance(prev => ({ ...prev, [studentId]: data }))
@@ -384,7 +408,7 @@ export default function AttendancePage() {
   async function markAllPresent() {
     if (!selectedLesson || !confirm(`全員（${students.length}名）を出席にしますか？`)) return
     const newlyPresentIds = students.filter(s => attendance[s.id]?.status !== 'present').map(s => s.id)
-    const upserts = students.map(s => ({ lesson_id: selectedLesson, student_id: s.id, status: 'present' as StatusValue }))
+    const upserts = students.map(s => ({ lesson_id: selectedLesson, student_id: s.id, status: 'present' as StatusValue, participation_type: studentParticipation(s.id) }))
     const { error: saveError } = await supabase.from('attendance').upsert(upserts, { onConflict: 'lesson_id,student_id' })
     if (saveError) { alert(`保存できませんでした：${saveError.message}`); return }
     const { data } = await supabase.from('attendance').select('*').eq('lesson_id', selectedLesson)
@@ -429,6 +453,7 @@ export default function AttendancePage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">出席管理</h1>
+          <p className="mt-1 text-xs text-gray-500">生徒ごとに参加区分を選んで出席を記録します。体験参加は無料・有料ともスタンプ対象外です。参加区分だけ選んだ場合は出席予定として保存します。</p>
           <p className="text-gray-500 text-sm mt-0.5">予約者は「出席予定」として表示します。実際の出席状況はここで記録できます。</p>
         </div>
         <div className="flex gap-2">
@@ -537,7 +562,7 @@ export default function AttendancePage() {
                 <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 w-32">生徒名</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600">出席状態</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600">参加区分・出席状態</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 w-40">現金受取</th>
                   </tr>
                 </thead>
@@ -578,6 +603,16 @@ export default function AttendancePage() {
                           )}
                         </td>
                         <td className="px-4 py-3">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <select aria-label={`${s.name}さんの参加区分`}
+                              value={studentParticipation(s.id)} disabled={!!savingId}
+                              onChange={e => setParticipation(s.id, e.target.value as ParticipationType)}
+                              className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 disabled:opacity-50">
+                              <option value="regular">通常参加</option>
+                              <option value="trial">体験参加</option>
+                            </select>
+                            {studentParticipation(s.id) === 'trial' && <span className="text-xs text-amber-700">料金に関係なくスタンプ対象外</span>}
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             {a?.status === 'reserved' && (
                               <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700">

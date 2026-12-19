@@ -90,6 +90,7 @@ export type Attendance = {
   student_id: string
   status: AttendanceStatus
   ticket_used: boolean
+  participation_type?: 'regular' | 'trial' | null
   notes: string | null
   created_at: string
   students?: Student
