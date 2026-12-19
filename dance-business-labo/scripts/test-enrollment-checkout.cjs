@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 function load(file,imports={}){const mod={exports:{}}; const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;new Function('require','module','exports',code)(name=>{if(Object.hasOwn(imports,name))return imports[name];throw Error(name)},mod,mod.exports);return mod.exports}
 const policy=load('src/lib/enrollment-test-policy.ts')
 const ownerPolicy=load('src/lib/payment-test-policy.ts')
-const identity={user:{id:'owner'},student:{id:'student'},eligible:true}
+const identity={user:{id:'owner'},student:{id:'student'},eligible:true,admin:{}}
 const session={id:'cs_test_example',livemode:false,mode:'payment',currency:'jpy',amount_total:9000,amount_subtotal:10000,total_details:{amount_discount:1000,amount_tax:0,amount_shipping:0},status:'open',payment_status:'unpaid',url:'https://checkout.stripe.com/c/pay/cs_test_example',metadata:{kind:policy.ENROLLMENT_TEST_KIND,test_user_id:'owner',test_student_id:'student'}}
 const attempt='12345678-1234-1234-1234-123456789abc'
 function route(auth=identity,ready=true,receipt=session){const calls=[];return {calls,...load('src/app/api/portal/billing/enrollment-test/route.ts',{
@@ -10,6 +10,7 @@ function route(auth=identity,ready=true,receipt=session){const calls=[];return {
  '@/lib/payment-test':{getPaymentTestOwner:async()=>auth,paymentTestReady:()=>ready,requestTestCheckout:async(...args)=>{calls.push(['checkout',...args]);return receipt}},
  '@/lib/enrollment-test-coupon':{ensureEnrollmentTestCoupon:async()=>calls.push(['coupon'])},
  '@/lib/enrollment-test-policy':policy,
+ '@/lib/enrollment-test-ledger':{readEnrollmentLedger:async()=>({purchases:[],pending:[]}),recordEnrollmentOrder:async()=>{}},
 })}}
 function request(body={attemptId:attempt},origin='https://osakalivetheater.vercel.app'){return new Request('https://osakalivetheater.vercel.app/api/portal/billing/enrollment-test',{method:'POST',headers:{Origin:origin},body:JSON.stringify(body)})}
 test('server fixes two JPY 5000 items and real Stripe coupon; no live/customer metadata',()=>{
