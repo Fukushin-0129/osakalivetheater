@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import LessonTicketSlots from '@/components/tickets/LessonTicketSlots'
 import { cycleProgress } from '@/lib/member-cycles'
 
 function Medal({ grand }: { grand: boolean }) {
@@ -45,9 +46,10 @@ function TapShoe({ index, completed }: { index: number; completed: boolean }) {
   </svg>
 }
 
-export default function CycleBadgePreview({ attendanceCount }: { attendanceCount?: number } = {}) {
+export default function CycleBadgePreview({ attendanceCount, attendanceDates }: { attendanceCount?: number; attendanceDates?: string[] } = {}) {
   const demo = attendanceCount === undefined
   const progress = cycleProgress(attendanceCount ?? 22)
+  const currentDates = progress.lessonsInCycle ? (attendanceDates ?? (demo ? ['2026-11-27', '2026-12-04'] : [])).slice(-progress.lessonsInCycle) : []
   const [stage, setStage] = useState<'progress' | 'cycle' | 'reward'>('progress')
   const grand = stage === 'reward'
   return <section aria-label={demo ? "サイクルバッジのテスト見本" : "レッスンサイクルの進捗"} className="mt-3">
@@ -63,9 +65,7 @@ export default function CycleBadgePreview({ attendanceCount }: { attendanceCount
       </div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs">今のサイクル</span>
-        <div className="flex gap-2" role="img" aria-label={`今の4回のうち${progress.lessonsInCycle}回参加済み`}>
-          {Array.from({length:4}, (_,index) => index < progress.lessonsInCycle ? '✓' : String(index+1)).map((mark, index) => <span key={index} className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold ${index < progress.lessonsInCycle ? 'border-blue-200 bg-blue-600' : 'border-white/70 bg-transparent'}`}>{mark}</span>)}
-        </div>
+        <LessonTicketSlots compact usedCount={progress.lessonsInCycle} usedDates={currentDates} />
       </div>
     </div> : <div className={`rounded-xl p-3 text-center ${grand ? 'border border-amber-200/60 bg-gradient-to-br from-purple-950/90 via-indigo-950/90 to-amber-900/70' : 'bg-blue-950/50'}`}>
       <Medal grand={grand} />
