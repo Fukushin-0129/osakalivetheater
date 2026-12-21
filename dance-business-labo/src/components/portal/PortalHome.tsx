@@ -173,6 +173,10 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
           )}
         </div>
       </section>
+      {showPaymentTest && <Link href="/portal/billing/enrollment-test" prefetch={false} className="mb-4 block rounded-xl bg-indigo-600 p-5 text-white shadow-sm">
+        <span className="block text-lg font-bold">チケット購入・テスト記録 →</span>
+        <span className="mt-1 block text-sm text-indigo-100">入会金＋4回チケット・クーポン適用で9,000円</span>
+      </Link>}
       {/* チケット残数 */}
       <details id="my-tickets" className="group scroll-mt-20 bg-white rounded-xl shadow-sm p-5 mb-4 open:[&_summary]:mb-4">
         <summary className="cursor-pointer font-semibold text-gray-700">チケットの画像・利用履歴を見る</summary>
@@ -211,13 +215,6 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
           <p className="mt-3 text-xs text-gray-500">テスト購入分を読み込めませんでした。</p>
         )}
         <TicketHistory cards={ticketGroups.history} />
-      {showPaymentTest && (
-        <Link href="/portal/billing/test" prefetch={false}
-          className="mt-4 block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-          <span className="block font-semibold">福山さん専用・チケット購入（テスト）</span>
-          <span className="text-sm">購入・決済完了・チケット残数・購入履歴を確認する →</span>
-        </Link>
-      )}
       </details>
       {/* 期限切れ警告 */}
       {expiringTickets.length > 0 && (
