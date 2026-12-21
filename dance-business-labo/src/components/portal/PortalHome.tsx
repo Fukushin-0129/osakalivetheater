@@ -171,9 +171,9 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
           )}
         </div>
       </section>
-      {showPaymentTest && <Link href="/portal/billing/enrollment-test" prefetch={false} className="mb-4 block rounded-xl bg-indigo-600 p-5 text-white shadow-sm">
-        <span className="block text-lg font-bold">チケット購入・テスト記録 →</span>
-        <span className="mt-1 block text-sm text-indigo-100">入会金＋4回チケット・クーポン適用で9,000円</span>
+      {showPaymentTest && <Link href="/portal/reserve/test" prefetch={false} className="mb-4 block rounded-xl bg-indigo-600 p-5 text-white shadow-sm">
+        <span className="block text-lg font-bold">レッスン予約を試す（福山さん専用） →</span>
+        <span className="mt-1 block text-sm text-indigo-100">レッスン選択 → 4回チケット購入 → テスト予約完了</span>
       </Link>}
       {/* レッスンチケットから予約へ */}
       <section id="my-tickets" aria-label="レッスンチケット" className="scroll-mt-20 mb-4 rounded-xl bg-white p-5 shadow-sm">
