@@ -2,6 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
+  // Proline authenticates this POST with its dedicated callback token in the route.
+  if (request.method === 'POST' && /^\/api\/integrations\/proline\/coupon-test\/[0-9a-f]{64}$/.test(request.nextUrl.pathname)) {
+    return NextResponse.next({ request })
+  }
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
