@@ -174,6 +174,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
         <span className="block text-lg font-bold">レッスン予約を試す（福山さん専用） →</span>
         <span className="mt-1 block text-sm text-indigo-100">レッスン選択 → 4回チケット購入 → テスト予約完了</span>
       </Link>}
+      {showPaymentTest && <Link href="/portal/billing/line-coupon-test" prefetch={false} className="mb-4 block rounded-xl border border-indigo-200 bg-white p-4 font-semibold text-indigo-700">LINEクーポンを試す（福山さん専用） →</Link>}
       {/* レッスンチケットから予約へ */}
       <section id="my-tickets" aria-label="レッスンチケット" className="scroll-mt-20 mb-4 rounded-xl bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
