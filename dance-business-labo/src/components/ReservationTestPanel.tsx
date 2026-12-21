@@ -48,21 +48,15 @@ export default function ReservationTestPanel({lessons,history,ready,attemptId,ca
     <p className="text-sm text-gray-600">4回チケット購入済み：5,000円（テスト）</p>
     <LessonTicketSlots reservedDate={record.scheduled_at.slice(0,10)} />
     <p className="text-xs text-gray-600">青い丸は参加日、点線の丸は予約予定日です。予約予定はまだ使用確定ではありません。</p>
-    <div className="rounded-xl bg-white p-4">
-     <p className="text-sm text-gray-600">現在の残り回数</p>
-     <p className="mt-1 text-3xl font-bold text-indigo-700">4回</p>
-     <p className="mt-2 text-sm text-gray-600">予約中1回 ／ 使用済み0回</p>
-    </div>
     <div className="rounded-xl border border-dashed border-indigo-300 bg-white/70 p-4">
-     <p className="text-sm font-semibold text-indigo-800">今回のレッスンに参加した後の残り</p>
-     <p className="mt-1 text-3xl font-bold text-indigo-700">3回 <span className="text-sm font-medium">（見込み・未確定）</span></p>
-     <p className="mt-2 text-sm text-gray-600">予約の時点では、チケットの使用は確定していません。</p>
+     <p className="text-sm font-semibold text-indigo-800">予約分を除いた残り</p>
+     <p className="mt-1 text-3xl font-bold text-indigo-700">3回 <span className="text-sm font-medium">（見込み）</span></p>
+     <p className="mt-2 text-sm text-gray-600">予約中の1回分を差し引いた目安です。実際の使用は、参加後の出席確認で確定します。</p>
     </div>
-    <p className="text-sm text-gray-700">今、ほかのレッスンを予約できる回数：3回</p>
    </section>
    <div className="space-y-3 rounded-xl border border-gray-200 p-4 text-sm leading-relaxed text-gray-700">
-    <p><strong>参加したら：</strong>先生の出席確認で初めて1回分が引かれ、残り3回になります。</p>
-    <p><strong>予約をキャンセルしたら：</strong>予約に充てていた1回分が戻り、4回分を予約に使えます。参加前なので、チケット自体は減りません。</p>
+    <p><strong>参加したら：</strong>先生の出席確認で、予約中の1回分が使用済みになります。</p>
+    <p><strong>予約をキャンセルしたら：</strong>予約に充てていた1回分が戻り、再び予約に使えます。参加前なので、チケットは消化されません。</p>
     <p className="text-xs text-gray-500">これはテストでの残数の見え方です。実際の予約・出席・チケット残数は変更していません。</p>
    </div>
   </div> : <div className="space-y-3 rounded-xl bg-white p-5"><h2 className="font-bold">{canceled?'決済を中止しました':'決済結果を確認しています'}</h2>{record&&<p>{record.lesson_title} ／ {when(record.scheduled_at)}</p>}<p className="text-sm">決済が完了するまでは予約されません。</p><button onClick={()=>void refresh()} className="w-full rounded-xl border border-indigo-200 p-3 text-indigo-700">決済結果を再確認</button></div>
