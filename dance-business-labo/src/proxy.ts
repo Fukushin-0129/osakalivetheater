@@ -2,6 +2,11 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
+  // These handlers independently authenticate the Stripe signature or private invite token.
+  if ((request.method==='POST' && request.nextUrl.pathname==='/api/webhooks/enrollment-pilot') ||
+      (/^(?:\/enroll|\/api\/enroll)\/[0-9a-f]{64}$/.test(request.nextUrl.pathname) && ['GET','HEAD','POST'].includes(request.method))) {
+    return NextResponse.next({request})
+  }
   // Proline authenticates this POST with its dedicated callback token in the route.
   if (request.method === 'POST' && /^\/api\/integrations\/proline\/coupon-test\/[0-9a-f]{64}$/.test(request.nextUrl.pathname)) {
     return NextResponse.next({ request })
