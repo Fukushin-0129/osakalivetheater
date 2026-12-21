@@ -42,8 +42,26 @@ export default function ReservationTestPanel({lessons,history,ready,attemptId,ca
   {attemptId ? record?.status==='completed' ? <div className="space-y-4 rounded-2xl border border-green-200 bg-white p-5">
    <h2 className="text-xl font-bold text-green-700">✓ テスト予約が完了しました</h2>
    <p className="font-semibold">{record.lesson_title}</p><p>{when(record.scheduled_at)}</p><p>{record.location}</p>
-   <div className="rounded-xl bg-indigo-50 p-4"><p className="font-bold">4回チケット購入済み：5,000円（テスト）</p><p className="mt-2">残り4回 ／ 予約予定1回 ／ 使用0回</p><p className="mt-2 text-sm">ほかに予約できる回数：3回</p></div>
-   <p className="text-sm text-gray-600">出席前なのでチケットは減りません。今回の購入と予約は、1組のテスト記録として保存されています。</p>
+   <section aria-label="予約後のチケット残数" className="space-y-4 rounded-xl bg-indigo-50 p-4">
+    <h3 className="font-bold text-indigo-950">レッスンチケット</h3>
+    <p className="text-sm text-gray-600">4回チケット購入済み：5,000円（テスト）</p>
+    <div className="rounded-xl bg-white p-4">
+     <p className="text-sm text-gray-600">現在の残り回数</p>
+     <p className="mt-1 text-3xl font-bold text-indigo-700">4回</p>
+     <p className="mt-2 text-sm text-gray-600">予約中1回 ／ 使用済み0回</p>
+    </div>
+    <div className="rounded-xl border border-dashed border-indigo-300 bg-white/70 p-4">
+     <p className="text-sm font-semibold text-indigo-800">今回のレッスンに参加した後の残り</p>
+     <p className="mt-1 text-3xl font-bold text-indigo-700">3回 <span className="text-sm font-medium">（見込み・未確定）</span></p>
+     <p className="mt-2 text-sm text-gray-600">予約の時点では、チケットの使用は確定していません。</p>
+    </div>
+    <p className="text-sm text-gray-700">今、ほかのレッスンを予約できる回数：3回</p>
+   </section>
+   <div className="space-y-3 rounded-xl border border-gray-200 p-4 text-sm leading-relaxed text-gray-700">
+    <p><strong>参加したら：</strong>先生の出席確認で初めて1回分が引かれ、残り3回になります。</p>
+    <p><strong>予約をキャンセルしたら：</strong>予約に充てていた1回分が戻り、4回分を予約に使えます。参加前なので、チケット自体は減りません。</p>
+    <p className="text-xs text-gray-500">これはテストでの残数の見え方です。実際の予約・出席・チケット残数は変更していません。</p>
+   </div>
   </div> : <div className="space-y-3 rounded-xl bg-white p-5"><h2 className="font-bold">{canceled?'決済を中止しました':'決済結果を確認しています'}</h2>{record&&<p>{record.lesson_title} ／ {when(record.scheduled_at)}</p>}<p className="text-sm">決済が完了するまでは予約されません。</p><button onClick={()=>void refresh()} className="w-full rounded-xl border border-indigo-200 p-3 text-indigo-700">決済結果を再確認</button></div>
    : selected ? <div className="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
     <h2 className="text-lg font-bold">このレッスンを予約</h2><p>{selected.title}</p><p>{when(selected.scheduled_at)}<br/>{selected.location}</p>
