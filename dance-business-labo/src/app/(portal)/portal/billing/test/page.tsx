@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { notFound } from 'next/navigation'
 import { getPaymentTestOwner, paymentTestReady } from '@/lib/payment-test'
 import TestPaymentPanel from '@/components/TestPaymentPanel'
@@ -11,5 +12,6 @@ export default async function TestPaymentPage({ searchParams }: {
   let ledger: TestLedger | null = null
   try { ledger = await readTestLedger(admin, user.id, student.id) } catch { /* Disable checkout until migration is available. */ }
   const params = await searchParams
+  if (!params.test_session && !params.canceled) redirect("/portal/billing/enrollment-test")
   return <TestPaymentPanel ready={paymentTestReady() && ledger !== null} initialLedger={ledger} initialSessionId={typeof params.test_session === 'string' ? params.test_session : null} canceled={params.canceled === 'true'} />
 }
