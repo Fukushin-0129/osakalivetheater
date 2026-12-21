@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedPortalStudent } from '@/lib/portal/auth'
+import { splitTicketCards, activeLessonTickets } from '@/lib/ticket-cards'
 import { sendNotificationEmail } from '@/lib/email'
 
 // APIから返るタイムスタンプは常にJSTの日時として扱う（UTC変換しない）
@@ -17,6 +18,16 @@ export async function GET() {
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!student) return NextResponse.json({ error: 'Student not found' }, { status: 403 })
 
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' })
+  const ticketSummary = (async () => {
+    const [tickets, payments] = await Promise.all([
+      admin.from('student_tickets').select('id, student_id, purchased_at, created_at, expires_at, total_count, used_count').eq('student_id', student.id),
+      admin.from('student_payments').select('reference_id, status').eq('student_id', student.id).eq('payment_type', 'ticket_purchase'),
+    ])
+    if (tickets.error || payments.error) return null
+    const groups = splitTicketCards(tickets.data ?? [], payments.data ?? [], today)
+    return { remaining: activeLessonTickets(groups.current, today).reduce((sum, card) => sum + Math.max(0, card.total_count - (card.used_count ?? 0)), 0) }
+  })()
   const now = new Date().toISOString()
   const [{ data: lessons, error: lessonsError }, { data: reservations, error: reservationsError }] = await Promise.all([
     admin.from('lessons')
@@ -61,6 +72,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
+    ticket_summary: await ticketSummary,
     lessons: (lessons ?? []).map((lesson) => ({
       ...lesson,
       is_reserved: reservedIds.has(lesson.id),

@@ -28,3 +28,8 @@ export function splitTicketCards<T extends TicketCard>(cards: readonly T[], paym
   const history = [...cards].sort((a, b) => newer(a, b) ? -1 : newer(b, a) ? 1 : 0)
   return { current, history }
 }
+
+// Use the same current cards and JST expiry date on home and reservations.
+export function activeLessonTickets<T extends TicketCard & { expires_at?: string | null }>(cards: readonly T[], today: string) {
+  return cards.filter(card => card.purchased_at <= today && (!card.expires_at || card.expires_at.slice(0, 10) >= today))
+}
