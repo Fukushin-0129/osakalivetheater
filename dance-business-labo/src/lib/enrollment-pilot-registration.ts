@@ -1,11 +1,12 @@
 import 'server-only'
 import {createClient} from '@/lib/supabase/server'
 import {createAdminClient} from '@/lib/supabase/admin'
-import {PILOT_STUDENT} from './enrollment-pilot-policy'
+import {pilotParticipant} from './enrollment-pilot-policy'
 import {eligiblePilotUser} from './enrollment-pilot-registration-policy'
 export async function pilotRegistration(o:any,claim=false){
+ if(!pilotParticipant(o.student_id))throw new Error('対象のアカウントではありません。')
  const admin=createAdminClient()
- const {data:student,error}=await admin.from('students').select('id,email').eq('id',PILOT_STUDENT).single()
+ const {data:student,error}=await admin.from('students').select('id,email').eq('id',o.student_id).single()
  if(error||!student?.email)throw new Error('登録先を先生に確認してください。')
  const client=await createClient();const {data:{user}}=await client.auth.getUser()
  const eligible=eligiblePilotUser(user,student.email,o.registered_user_id)
