@@ -176,7 +176,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
         <span className="mt-1 block text-sm text-indigo-100">入会金＋4回チケット・クーポン適用で9,000円</span>
       </Link>}
       {/* レッスンチケットから予約へ */}
-      <section aria-label="レッスンチケット" className="mb-4 rounded-xl bg-white p-5 shadow-sm">
+      <section id="my-tickets" aria-label="レッスンチケット" className="scroll-mt-20 mb-4 rounded-xl bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-bold text-gray-800">レッスンチケット</h2>
           <p className="text-sm text-gray-600">残り <strong className="text-2xl text-indigo-700">{remainingTickets}</strong> 回</p>
@@ -184,7 +184,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
         <Link href="/portal/reserve" prefetch={false} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white">レッスンを予約する →</Link>
         {upcomingLessons?.[0] && <p className="mt-3 text-sm text-indigo-700">次の予約：{parseJST(upcomingLessons[0].scheduled_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} {upcomingLessons[0].title}</p>}
         <p className="mt-3 text-xs leading-relaxed text-gray-500">予約では減らず、通常レッスンの出席確認で1回分を使います。体験参加は対象外です。{remainingTickets === 0 && 'チケットがなくても予約できます。次のレッスンでお支払いください。'}</p>
-      <details id="my-tickets" className="group scroll-mt-20 mt-4 border-t border-gray-100 pt-4 open:[&_summary]:mb-4">
+      <details className="group scroll-mt-20 mt-4 border-t border-gray-100 pt-4 open:[&_summary]:mb-4">
         <summary className="cursor-pointer font-semibold text-gray-700">チケットの内訳・利用履歴</summary>
         {activeTickets.length === 0 ? (
           <p className="text-gray-400 text-sm">現在、通常のレッスンで使えるチケットはありません。</p>
