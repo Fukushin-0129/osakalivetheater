@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, CheckCircle, Clock, Loader2, MapPin, Users, MessageCircleWarning, X } from 'lucide-react'
 
@@ -31,6 +32,7 @@ type DialogState =
 
 export default function PortalReservePage() {
   const [lessons, setLessons] = useState<Lesson[]>([])
+  const [ticketSummary, setTicketSummary] = useState<{ remaining: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [busyLesson, setBusyLesson] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -45,6 +47,7 @@ export default function PortalReservePage() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'レッスンを読み込めませんでした')
       setLessons(result.lessons ?? [])
+      setTicketSummary(result.ticket_summary ?? null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'レッスンを読み込めませんでした')
     } finally {
@@ -136,6 +139,16 @@ export default function PortalReservePage() {
         <h1 className="flex items-center gap-2 text-xl font-bold text-gray-800"><CalendarDays size={21} className="text-indigo-600" />レッスン予約・予定</h1>
         <p className="mt-1 text-sm text-gray-600">参加したいレッスンを予約できます。</p>
       </div>
+
+      <section aria-label="レッスンチケット" className="mb-5 rounded-xl border border-indigo-100 bg-white p-4 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold text-gray-800">レッスンチケット</h2>
+          <p className="text-sm text-gray-600">{ticketSummary ? <>残り <strong className="text-2xl text-indigo-700">{ticketSummary.remaining}</strong> 回</> : '残り回数を取得できませんでした'}</p>
+        </div>
+        <p className="mt-2 text-sm text-indigo-700">予約済み：{lessons.filter(lesson => lesson.is_reserved).length}件</p>
+        <p className="mt-2 text-xs leading-relaxed text-gray-500">予約ではチケットは減りません。通常レッスンの出席確認で1回分を使います。体験参加は対象外です。{ticketSummary?.remaining === 0 && 'チケットがなくても予約できます。次のレッスンでお支払いください。'}</p>
+        <Link href="/portal#my-tickets" prefetch={false} className="mt-3 inline-block text-sm text-indigo-600 underline underline-offset-4">チケットの内訳・利用履歴 →</Link>
+      </section>
 
       {message && <p role="status" className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{message}</p>}
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

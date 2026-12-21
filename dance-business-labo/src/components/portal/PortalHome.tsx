@@ -1,4 +1,4 @@
-import { splitTicketCards } from '@/lib/ticket-cards'
+import { splitTicketCards, activeLessonTickets } from '@/lib/ticket-cards'
 import CycleBadgePreview, { CycleAchievementEmblem } from '@/components/tickets/CycleBadgePreview'
 import { cycleProgress } from '@/lib/member-cycles'
 import { participationType, type ParticipationType } from '@/lib/attendance-participation'
@@ -129,9 +129,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
     : null
 
   const ticketGroups = splitTicketCards(tickets ?? [], ticketPayments ?? [], new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), ticketPayments !== null)
-  const activeTickets = ticketGroups.current.filter(t =>
-    !t.expires_at || new Date(t.expires_at) >= new Date()
-  )
+  const activeTickets = activeLessonTickets(ticketGroups.current, new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }))
   const expiringTickets = (tickets ?? []).filter(t => {
     if (!t.expires_at) return false
     const diff = Math.ceil((new Date(t.expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
@@ -165,7 +163,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
             通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
           </p>
           {previewTestTickets ? <CycleBadgePreview /> : <CycleBadgePreview attendanceCount={countedLessons} />}
-          <TicketDetailsLink className="mt-2 block text-right text-xs text-white/80 underline underline-offset-4">チケットの詳細・履歴 →</TicketDetailsLink>
+          <TicketDetailsLink className="mt-2 block text-right text-xs text-white/80 underline underline-offset-4">レッスンチケット・予約 →</TicketDetailsLink>
           {!unreadError && !!unreadRecords && (
             <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs text-white sm:max-w-sm">
               <FileText size={15} className="shrink-0" /> カルテが更新されました（未読{unreadRecords}件） →
@@ -177,9 +175,17 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
         <span className="block text-lg font-bold">チケット購入・テスト記録 →</span>
         <span className="mt-1 block text-sm text-indigo-100">入会金＋4回チケット・クーポン適用で9,000円</span>
       </Link>}
-      {/* チケット残数 */}
-      <details id="my-tickets" className="group scroll-mt-20 bg-white rounded-xl shadow-sm p-5 mb-4 open:[&_summary]:mb-4">
-        <summary className="cursor-pointer font-semibold text-gray-700">チケットの画像・利用履歴を見る</summary>
+      {/* レッスンチケットから予約へ */}
+      <section aria-label="レッスンチケット" className="mb-4 rounded-xl bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold text-gray-800">レッスンチケット</h2>
+          <p className="text-sm text-gray-600">残り <strong className="text-2xl text-indigo-700">{remainingTickets}</strong> 回</p>
+        </div>
+        <Link href="/portal/reserve" prefetch={false} className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white">レッスンを予約する →</Link>
+        {upcomingLessons?.[0] && <p className="mt-3 text-sm text-indigo-700">次の予約：{parseJST(upcomingLessons[0].scheduled_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} {upcomingLessons[0].title}</p>}
+        <p className="mt-3 text-xs leading-relaxed text-gray-500">予約では減らず、通常レッスンの出席確認で1回分を使います。体験参加は対象外です。{remainingTickets === 0 && 'チケットがなくても予約できます。次のレッスンでお支払いください。'}</p>
+      <details id="my-tickets" className="group scroll-mt-20 mt-4 border-t border-gray-100 pt-4 open:[&_summary]:mb-4">
+        <summary className="cursor-pointer font-semibold text-gray-700">チケットの内訳・利用履歴</summary>
         {activeTickets.length === 0 ? (
           <p className="text-gray-400 text-sm">現在、通常のレッスンで使えるチケットはありません。</p>
         ) : (
@@ -216,6 +222,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
         )}
         <TicketHistory cards={ticketGroups.history} />
       </details>
+      </section>
       {/* 期限切れ警告 */}
       {expiringTickets.length > 0 && (
         <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-4 flex items-start gap-3">
