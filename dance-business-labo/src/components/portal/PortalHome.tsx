@@ -1,7 +1,8 @@
 import { splitTicketCards, activeLessonTickets } from '@/lib/ticket-cards'
 import CycleBadgePreview, { CycleAchievementEmblem } from '@/components/tickets/CycleBadgePreview'
 import { cycleProgress } from '@/lib/member-cycles'
-import { participationType, type ParticipationType } from '@/lib/attendance-participation'
+import { type ParticipationType } from '@/lib/attendance-participation'
+import { cycleAttendanceDates } from '@/lib/cycle-attendance-dates'
 import TicketHistory from '@/components/tickets/TicketHistory'
 import TicketStampCard from '@/components/tickets/TicketStampCard'
 import TicketDetailsLink from '@/components/tickets/TicketDetailsLink'
@@ -118,10 +119,8 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
     .flatMap(l => (l.lesson_videos ?? []).map((v: { id: string; url: string; label: string | null }) => ({ ...v, scheduledAt: l.scheduled_at })))
     .slice(0, 6)
 
-  const countedLessons = new Set((attendedRows ?? []).filter(row => {
-    const lesson = row.lessons as unknown as {scheduled_at: string} | null
-    return lesson && participationType(row.participation_type, lesson.scheduled_at.slice(0,10), student.cycle_free_trial_date) !== 'trial' && lesson.scheduled_at.slice(0,10) <= new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'})
-  }).map(row=>row.lesson_id)).size
+  const attendanceDates = cycleAttendanceDates(attendedRows ?? [], student.cycle_free_trial_date, new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Tokyo'}))
+  const countedLessons = attendanceDates.length
   const progress = cycleProgress(countedLessons)
   const attendedCount = attendedLessonIds.length
   const daysSinceJoined = student.joined_at
@@ -162,7 +161,7 @@ export default async function PortalHome({ previewStudentId }: { previewStudentI
           <p className="mt-1 text-xs text-white/80">
             通算 {attendedCount}回 レッスン{daysSinceJoined !== null ? ` · ${daysSinceJoined}日目` : ''}
           </p>
-          {previewTestTickets ? <CycleBadgePreview /> : <CycleBadgePreview attendanceCount={countedLessons} />}
+          {previewTestTickets ? <CycleBadgePreview /> : <CycleBadgePreview attendanceCount={countedLessons} attendanceDates={attendanceDates} />}
           <TicketDetailsLink className="mt-2 block text-right text-xs text-white/80 underline underline-offset-4">レッスンチケット・予約 →</TicketDetailsLink>
           {!unreadError && !!unreadRecords && (
             <Link href="/portal/records" prefetch={false} className="mt-2 flex items-center gap-2 rounded-lg bg-black/25 px-3 py-2 text-xs text-white sm:max-w-sm">

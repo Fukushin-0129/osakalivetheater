@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import LessonTicketSlots from '@/components/tickets/LessonTicketSlots'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import type {ReservationTest} from '@/lib/reservation-test-policy'
 type Lesson={id:string;title:string;scheduled_at:string;location:string|null}
@@ -45,6 +46,8 @@ export default function ReservationTestPanel({lessons,history,ready,attemptId,ca
    <section aria-label="予約後のチケット残数" className="space-y-4 rounded-xl bg-indigo-50 p-4">
     <h3 className="font-bold text-indigo-950">レッスンチケット</h3>
     <p className="text-sm text-gray-600">4回チケット購入済み：5,000円（テスト）</p>
+    <LessonTicketSlots reservedDate={record.scheduled_at.slice(0,10)} />
+    <p className="text-xs text-gray-600">青い丸は参加日、点線の丸は予約予定日です。予約予定はまだ使用確定ではありません。</p>
     <div className="rounded-xl bg-white p-4">
      <p className="text-sm text-gray-600">現在の残り回数</p>
      <p className="mt-1 text-3xl font-bold text-indigo-700">4回</p>
