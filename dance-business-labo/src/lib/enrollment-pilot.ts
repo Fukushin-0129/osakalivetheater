@@ -5,12 +5,12 @@ import {createAdminClient} from '@/lib/supabase/admin'
 import {PILOT_STUDENT,PILOT_TICKET_TYPE,PILOT_KIND,PILOT_CODE,validPilotReceipt} from './enrollment-pilot-policy'
 export const PILOT_ORIGIN='https://osakalivetheater.vercel.app'
 const PRODUCT='dance_labo_four_lesson_live_v1',COUPON='dance_labo_line_1000_live_v1'
-export function livePilotReady(){return /^sk_live_[A-Za-z0-9]+$/.test(process.env.STRIPE_SECRET_KEY||'')}
-export function livePilotStripe(){if(!livePilotReady())throw new Error('Stripeの本番キーを確認してください。');return new Stripe(process.env.STRIPE_SECRET_KEY!)}
-// Only the live key is accepted; no fallback to the sandbox key.
+export function livePilotReady(){return /^(?:sk|rk)_live_[A-Za-z0-9]+$/.test(process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY||'')}
+export function livePilotStripe(){if(!livePilotReady())throw new Error('Stripeの本番キーを確認してください。');return new Stripe(process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY!)}
+// Dedicated pilot key: never enables other billing routes and never falls back to sandbox or legacy keys.
 async function stripe(path:string,params?:URLSearchParams,key?:string,allow404=false):Promise<any>{
  if(!livePilotReady())throw new Error('Stripeの本番キーを確認してください。')
- const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers:{Authorization:`Bearer ${process.env.STRIPE_SECRET_KEY}`,'Stripe-Version':'2026-12-16.endive',...(params?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},body:params,cache:'no-store',signal:AbortSignal.timeout(12000)})
+ const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers:{Authorization:`Bearer ${process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY}`,'Stripe-Version':'2026-12-16.endive',...(params?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},body:params,cache:'no-store',signal:AbortSignal.timeout(12000)})
  if(allow404&&r.status===404)return null
  if(!r.ok){const d=await r.json().catch(()=>null);throw new Error('Stripe本番接続を確認できません。'+(typeof d?.error?.code==='string'?d.error.code:''))}
  return r.json()
@@ -97,3 +97,4 @@ export async function preparePilot(){
  if(error)throw new Error('大埜さんの案内を保存できません。')
  return ensurePilotSession(await readPilot())
 }
+
