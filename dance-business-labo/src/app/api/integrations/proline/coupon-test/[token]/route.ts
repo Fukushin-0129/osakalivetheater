@@ -15,7 +15,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{token:strin
   let data:unknown
   try{data=JSON.parse(text)}catch{
    const body=new URLSearchParams(text)
-   data={event:body.get('event'),form_id:body.get('form_id'),uid:body.get('uid'),form_data:{'form5-1':body.get('form_data[form5-1]')}}
+   data={event:body.get('event'),form_id:body.get('form_id'),uid:body.get('uid')}
   }
   if(!validProlineCouponEvent(data))return NextResponse.json({received:true,eligible:false})
   const {error:saveError}=await admin.from('proline_coupon_tests').upsert({email:PROLINE_TEST_EMAIL,proline_uid:PROLINE_TEST_UID,source_form:PROLINE_TEST_FORM},{onConflict:'email',ignoreDuplicates:true})

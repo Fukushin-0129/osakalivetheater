@@ -2,8 +2,8 @@ import {randomUUID} from 'node:crypto'
 import {NextRequest,NextResponse} from 'next/server'
 import {getPaymentTestOwner,paymentTestReady,requestTestCheckout} from '@/lib/payment-test'
 import {isPaidTestCheckout} from '@/lib/payment-test-policy'
-import {ensureEnrollmentTestCoupon} from '@/lib/enrollment-test-coupon'
-import {PROLINE_TEST_EMAIL,validProlineTestCheckout,prolineTestParams} from '@/lib/proline-coupon-test-policy'
+import {ensureProlineTestPromotion} from '@/lib/proline-test-promotion'
+import {PROLINE_TEST_CODE,PROLINE_TEST_EMAIL,validProlineTestCheckout,prolineTestParams} from '@/lib/proline-coupon-test-policy'
 export const runtime='nodejs'
 export const maxDuration=60
 const json=(data:object,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -39,7 +39,7 @@ export async function GET(){
  try{c=await context()}catch{return json({error:'福山さん限定のテストです。'},403)}
  try{
   const row=await reconcile(c)
-  return json({ready:paymentTestReady(),coupon:row?{status:row.status,used_at:row.used_at,session_id:row.session_id}:null})
+  return json({ready:paymentTestReady(),coupon:row?{status:row.status,used_at:row.used_at,session_id:row.session_id,code:PROLINE_TEST_CODE,expires_at:row.expires_at}:null})
  }catch{return json({error:'記録を確認できません。購入済みの場合は再決済せず、再確認してください。'},503)}
 }
 export async function POST(req:NextRequest){
@@ -52,9 +52,15 @@ export async function POST(req:NextRequest){
   const row=await reconcile(c)
   if(!row)return json({error:'先に体験LINEからテストクーポンを受け取ってください。'},409)
   if(row.status==='used')return json({url:origin+'/portal/billing/line-coupon-test?result=success'})
-  await ensureEnrollmentTestCoupon()
+  if(new Date(row.expires_at).getTime()<=Date.now()&&row.status==='available')return json({error:'クーポンの有効期限が過ぎています。'},409)
+  let promotion={promotion_id:row.promotion_id,stripe_customer_id:row.stripe_customer_id}
+  if(!row.session_id){
+   promotion=await ensureProlineTestPromotion(row)
+   const {error}=await c.admin.from('proline_coupon_tests').update(promotion).eq('id',row.id).eq('status','available')
+   if(error)throw new Error('Cannot save promotion')
+  }
   const session=row.session_id?await requestTestCheckout('/'+encodeURIComponent(row.session_id)):
-   await requestTestCheckout('',prolineTestParams(origin,c.user.id,c.student.id,row.id),'owner-proline-coupon:'+row.id+':'+row.checkout_attempt)
+   await requestTestCheckout('',prolineTestParams(origin,c.user.id,c.student.id,row.id,promotion.promotion_id,promotion.stripe_customer_id),'owner-proline-coupon:'+row.id+':'+row.checkout_attempt)
   if(!validProlineTestCheckout(session,c.user.id,c.student.id,row.id))throw new Error('Invalid checkout')
   if(!isPaidTestCheckout(session)&&(!session.url||new URL(session.url).origin!=='https://checkout.stripe.com'))throw new Error('Invalid URL')
   const {error}=await c.admin.from('proline_coupon_tests').update({status:'pending',session_id:session.id,user_id:c.user.id,student_id:c.student.id}).eq('id',row.id).eq('status','available')
