@@ -2,7 +2,7 @@ import 'server-only'
 import {randomBytes,randomUUID} from 'node:crypto'
 import Stripe from 'stripe'
 import {createAdminClient} from '@/lib/supabase/admin'
-import {PILOT_STUDENT,PILOT_TICKET_TYPE,PILOT_KIND,pilotParticipant,validPilotReceipt} from './enrollment-pilot-policy'
+import {PILOT_STUDENT,PILOT_TICKET_TYPE,PILOT_KIND,pilotParticipant,pilotPricing,validPilotReceipt} from './enrollment-pilot-policy'
 export const PILOT_ORIGIN='https://osakalivetheater.vercel.app'
 const PRODUCT='dance_labo_four_lesson_live_v1',COUPON='dance_labo_line_1000_live_v1'
 export function livePilotReady(){return /^(?:sk|rk)_live_[A-Za-z0-9]+$/.test(process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY||'')}
@@ -22,7 +22,7 @@ export async function readPilot(token?:string,studentId=PILOT_STUDENT){
  const {data,error}=await q.maybeSingle();if(error)throw new Error('入会案内を読み込めません。');return data&&pilotParticipant(data.student_id)?data:null
 }
 async function update(o:any,values:object){
- const {error}=await createAdminClient().from('enrollment_pilot_offers').update(values).eq('id',o.id).neq('state','paid');if(error)throw new Error('決済の準備を保存できません。')
+ const {data,error}=await createAdminClient().from('enrollment_pilot_offers').update(values).eq('id',o.id).eq('checkout_attempt',o.checkout_attempt).eq('enrollment_fee_jpy',o.enrollment_fee_jpy??5000).neq('state','paid').select('id').maybeSingle();if(error||!data)throw new Error('決済の準備を保存できません。')
  Object.assign(o,values)
 }
 export async function ensurePilotWebhook(){
@@ -81,12 +81,13 @@ export async function ensurePilotSession(o:any){
   if(error||!data)throw new Error('決済準備を再確認してください。');o=data
  }
  await products(o)
+ const price=pilotPricing(o)
  const url=PILOT_ORIGIN+'/enroll/'+o.access_token
- const b=new URLSearchParams({mode:'payment',locale:'ja',customer:o.customer_id,'payment_method_types[0]':'card','discounts[0][promotion_code]':o.promotion_id,'metadata[kind]':PILOT_KIND,'metadata[offer_id]':o.id,'metadata[student_id]':o.student_id,'payment_intent_data[metadata][kind]':PILOT_KIND,'payment_intent_data[metadata][offer_id]':o.id,success_url:url+'?result=success',cancel_url:url+'?result=canceled'})
+ const b=new URLSearchParams({mode:'payment',locale:'ja',customer:o.customer_id,'payment_method_types[0]':'card','discounts[0][promotion_code]':o.promotion_id,'metadata[kind]':PILOT_KIND,'metadata[offer_id]':o.id,'metadata[student_id]':o.student_id,'metadata[enrollment_fee_jpy]':String(price.fee),'metadata[enrollment_fee_discount_jpy]':String(price.feeDiscount),'payment_intent_data[metadata][kind]':PILOT_KIND,'payment_intent_data[metadata][offer_id]':o.id,success_url:url+'?result=success',cancel_url:url+'?result=canceled'})
  for(const i of [0,1]){b.set(`line_items[${i}][price_data][currency]`,'jpy');b.set(`line_items[${i}][price_data][unit_amount]`,'5000');b.set(`line_items[${i}][quantity]`,'1')}
- b.set('line_items[0][price_data][product_data][name]','入会金');b.set('line_items[1][price_data][product]',PRODUCT)
+ b.set('line_items[0][price_data][unit_amount]',String(price.fee));b.set('line_items[0][price_data][product_data][name]',price.fee===0?'入会金（5,000円無料特典適用）':'入会金');b.set('line_items[1][price_data][product]',PRODUCT)
  const s=await stripe('checkout/sessions',b,'enrollment-checkout:'+o.id+':'+o.checkout_attempt)
- if(!validPilotReceipt(s,o)||!s.url||new URL(s.url).origin!=='https://checkout.stripe.com')throw new Error('9,000円の決済を準備できません。')
+ if(!validPilotReceipt(s,o)||!s.url||new URL(s.url).origin!=='https://checkout.stripe.com')throw new Error('設定された金額の決済を準備できません。')
  await update(o,{session_id:s.id,state:'pending'})
  return {offer:o,url:s.url}
 }
@@ -100,3 +101,22 @@ export async function preparePilot(studentId=PILOT_STUDENT){
  return ensurePilotSession(await readPilot(undefined,studentId))
 }
 
+
+// Only the owner verification offer is editable in this rollout. Expire any issued URL before changing the price.
+export async function configurePilotFee(o:any,fee:number){
+ if(!pilotParticipant(o.student_id)?.owner||![0,5000].includes(fee))throw new Error('福山さんの入会金設定を確認してください。')
+ o=await reconcilePilot(o)
+ if(o.state==='paid')throw new Error('決済済みの条件は変更できません。')
+ if((o.enrollment_fee_jpy??5000)===fee)return o
+ if(o.session_id){
+  const old=await stripe('checkout/sessions/'+o.session_id)
+  if(!validPilotReceipt(old,o))throw new Error('現在の決済を確認してください。')
+  if(old.status==='open'){
+   const expired=await stripe('checkout/sessions/'+o.session_id+'/expire',new URLSearchParams(),'enrollment-expire:'+o.session_id)
+   if(expired.status!=='expired')throw new Error('決済を停止できません。条件は変更していません。')
+  }else if(old.status!=='expired')throw new Error('決済結果の確認中です。条件は変更していません。')
+ }
+ const {error}=await createAdminClient().rpc('configure_enrollment_pilot_fee',{p_offer_id:o.id,p_fee:fee,p_expected_attempt:o.checkout_attempt,p_expected_session:o.session_id})
+ if(error)throw new Error('別の操作で条件が変わりました。再確認してください。')
+ return (await readPilot(o.access_token))!
+}
