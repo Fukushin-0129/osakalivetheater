@@ -1,3 +1,4 @@
+import {pilotPricing} from '@/lib/enrollment-pilot-policy'
 import {NextRequest,NextResponse} from 'next/server'
 import {readPilot,reconcilePilot,ensurePilotSession,PILOT_ORIGIN,livePilotReady} from '@/lib/enrollment-pilot'
 import {pilotRegistration} from '@/lib/enrollment-pilot-registration'
@@ -11,7 +12,7 @@ export async function GET(_req:NextRequest,{params}:{params:Promise<{token:strin
   if(!reg.eligible)return json({state:'registration',registration:reg,ready:false})
   const r=await reconcilePilot(o)
   const {data:hook}=await createAdminClient().from('enrollment_pilot_webhook_config').select('endpoint_id').eq('id',1).maybeSingle()
-  return json({state:r.state,paid_at:r.paid_at,expires_at:r.expires_at,registration:reg,ready:livePilotReady()&&!!hook})
+  return json({state:r.state,pricing:pilotPricing(r),paid_at:r.paid_at,expires_at:r.expires_at,registration:reg,ready:livePilotReady()&&!!hook})
  }catch(e){return json({error:e instanceof Error?e.message:'確認できません。'},503)}
 }
 export async function POST(req:NextRequest,{params}:{params:Promise<{token:string}>}){
