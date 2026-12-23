@@ -87,7 +87,7 @@ export async function ensurePilotSession(o:any){
  await products(o)
  const price=pilotPricing(o)
  const url=PILOT_ORIGIN+'/enroll/'+o.access_token
- const b=new URLSearchParams({mode:'payment',locale:'ja',customer:o.customer_id,'payment_method_types[0]':'card','discounts[0][promotion_code]':o.promotion_id,'metadata[kind]':PILOT_KIND,'metadata[offer_id]':o.id,'metadata[student_id]':o.student_id,'metadata[enrollment_fee_jpy]':String(price.fee),'metadata[enrollment_fee_discount_jpy]':String(price.feeDiscount),'payment_intent_data[metadata][kind]':PILOT_KIND,'payment_intent_data[metadata][offer_id]':o.id,success_url:url+'?result=success',cancel_url:url+'?result=canceled'})
+ const b=new URLSearchParams({mode:'payment',locale:'ja',customer:o.customer_id,'allowed_payment_method_types[0]':'card','discounts[0][promotion_code]':o.promotion_id,'metadata[kind]':PILOT_KIND,'metadata[offer_id]':o.id,'metadata[student_id]':o.student_id,'metadata[enrollment_fee_jpy]':String(price.fee),'metadata[enrollment_fee_discount_jpy]':String(price.feeDiscount),'payment_intent_data[metadata][kind]':PILOT_KIND,'payment_intent_data[metadata][offer_id]':o.id,success_url:url+'?result=success',cancel_url:url+'?result=canceled'})
  for(const i of [0,1]){b.set(`line_items[${i}][price_data][currency]`,'jpy');b.set(`line_items[${i}][price_data][unit_amount]`,'5000');b.set(`line_items[${i}][quantity]`,'1')}
  b.set('line_items[0][price_data][unit_amount]',String(price.fee));b.set('line_items[0][price_data][product_data][name]',price.fee===0?'入会金（5,000円無料特典適用）':'入会金');b.set('line_items[1][price_data][product]',PRODUCT)
  const s=await stripe('checkout/sessions',b,'enrollment-checkout:'+o.id+':'+o.checkout_attempt)
