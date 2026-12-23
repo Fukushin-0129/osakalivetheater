@@ -16,7 +16,7 @@ test('coupon validation explicitly retrieves product restrictions, including aft
     return Response.json({livemode:true,valid:true,amount_off:1000,currency:'jpy',percent_off:null,applies_to:{products:[scenario==='wrong-product'?'other':product]}});
    }
    if(path==='coupons'){assert.equal(opts.body.get('applies_to[products][0]'),product);return Response.json({livemode:true,valid:true,amount_off:1000,currency:'jpy',percent_off:null})}
-   if(path==='checkout/sessions')throw new Error('reached-checkout');
+   if(path==='checkout/sessions'){assert.equal(opts.body.get('allowed_payment_method_types[0]'),'card');assert.equal(opts.body.has('payment_method_types[0]'),false);throw new Error('reached-checkout');}
    throw new Error('unexpected-request:'+path);
   };
   const api=load('src/lib/enrollment-pilot.ts',{'server-only':{},stripe:{},'@/lib/supabase/admin':{},'./enrollment-pilot-policy':policy});
