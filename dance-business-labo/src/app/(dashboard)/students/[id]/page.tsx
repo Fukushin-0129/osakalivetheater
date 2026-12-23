@@ -200,7 +200,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex flex-wrap items-center gap-3 mb-6">
         <BackButton fallbackHref="/students" />
         <h1 className="text-2xl font-bold text-gray-800">{student.name}</h1>
         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${student.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
@@ -216,11 +216,12 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
             {student.family_group}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Link href={`/students?edit=${student.id}`} className="px-3 py-1.5 rounded-lg text-sm font-medium text-indigo-600 border border-indigo-200 hover:bg-indigo-50">
             編集
           </Link>
           <Link href={`/students/${student.id}/portal`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-indigo-200 px-3 py-1.5 text-sm text-indigo-700">生徒ホームを確認</Link>
+          <Link href={`/students/${student.id}/enrollment`} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-bold text-white">入会・決済設定</Link>
           <StudentQrCode studentName={student.name} qrToken={student.qr_token} />
         </div>
       </div>
