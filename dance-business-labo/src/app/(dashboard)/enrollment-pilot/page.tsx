@@ -1,6 +1,9 @@
-import {notFound} from 'next/navigation'
+import {notFound,redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
 import {requireStaff} from '@/lib/supabase/require-staff'
-import EnrollmentPilotAdmin from '@/components/EnrollmentPilotAdmin'
-export default async function Page({searchParams}:{searchParams:Promise<{participant?:string}>}){if(await requireStaff(await createClient()))notFound();return <EnrollmentPilotAdmin owner={(await searchParams).participant==='owner'}/>}
-
+import {PILOT_STUDENT,OWNER_PILOT_STUDENT} from '@/lib/enrollment-pilot-policy'
+export default async function Page({searchParams}:{searchParams:Promise<{participant?:string}>}){
+ if(await requireStaff(await createClient()))notFound()
+ const id=(await searchParams).participant==='owner'?OWNER_PILOT_STUDENT:PILOT_STUDENT
+ redirect('/students/'+id+'/enrollment')
+}
