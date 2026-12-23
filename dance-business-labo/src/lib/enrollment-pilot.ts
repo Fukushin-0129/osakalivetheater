@@ -37,8 +37,12 @@ async function products(o:any){
  let product=await stripe('products/'+PRODUCT,undefined,undefined,true)
  if(!product)product=await stripe('products',new URLSearchParams({id:PRODUCT,name:'4回レッスンチケット'}),PRODUCT)
  if(product.id!==PRODUCT||product.livemode!==true||product.active!==true)throw new Error('本番商品を確認できません。')
- let coupon=await stripe('coupons/'+COUPON,undefined,undefined,true)
- if(!coupon)coupon=await stripe('coupons',new URLSearchParams({id:COUPON,name:'体験LINE特典1,000円引き',currency:'jpy',amount_off:'1000',duration:'once','applies_to[products][0]':PRODUCT}),COUPON)
+ const couponPath='coupons/'+COUPON+'?expand[]=applies_to'
+ let coupon=await stripe(couponPath,undefined,undefined,true)
+ if(!coupon){
+  await stripe('coupons',new URLSearchParams({id:COUPON,name:'体験LINE特典1,000円引き',currency:'jpy',amount_off:'1000',duration:'once','applies_to[products][0]':PRODUCT}),COUPON)
+  coupon=await stripe(couponPath)
+ }
  if(coupon.livemode!==true||coupon.valid!==true||coupon.amount_off!==1000||coupon.currency!=='jpy'||coupon.percent_off!==null||coupon.applies_to?.products?.length!==1||coupon.applies_to.products[0]!==PRODUCT)throw new Error('本番クーポンを確認できません。')
  if(!o.customer_id){
   // This customer is bound to the configured student, even before portal signup.

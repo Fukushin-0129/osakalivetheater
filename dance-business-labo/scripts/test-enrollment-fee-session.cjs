@@ -1,6 +1,30 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 function load(p,imports={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(p,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(n=>n in imports?imports[n]:require(n),m,m.exports);return m.exports}
 const policy=load('src/lib/enrollment-pilot-policy.ts');
+test('coupon validation explicitly retrieves product restrictions, including after creation',async()=>{
+ const original=global.fetch,key=process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY;
+ process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY='rk_live_fixture';
+ try{for(const scenario of ['existing','new','wrong-product']){
+  const calls=[];let reads=0;
+  const product='dance_labo_four_lesson_live_v1';
+  global.fetch=async(url,opts)=>{
+   const path=String(url).split('/v1/')[1];calls.push(path);
+   if(path==='products/'+product)return Response.json({id:product,livemode:true,active:true});
+   if(path.startsWith('coupons/')){
+    assert.equal(path,'coupons/dance_labo_line_1000_live_v1?expand[]=applies_to');
+    if(scenario==='new'&&reads++===0)return Response.json({error:{}},{status:404});
+    return Response.json({livemode:true,valid:true,amount_off:1000,currency:'jpy',percent_off:null,applies_to:{products:[scenario==='wrong-product'?'other':product]}});
+   }
+   if(path==='coupons'){assert.equal(opts.body.get('applies_to[products][0]'),product);return Response.json({livemode:true,valid:true,amount_off:1000,currency:'jpy',percent_off:null})}
+   if(path==='checkout/sessions')throw new Error('reached-checkout');
+   throw new Error('unexpected-request:'+path);
+  };
+  const api=load('src/lib/enrollment-pilot.ts',{'server-only':{},stripe:{},'@/lib/supabase/admin':{},'./enrollment-pilot-policy':policy});
+  await assert.rejects(api.ensurePilotSession({student_id:policy.OWNER_PILOT_STUDENT,state:'ready',expires_at:'2099-01-01',customer_id:'cus_fixture',promotion_id:'promo_fixture',access_token:'a'.repeat(64),enrollment_fee_jpy:0}),scenario==='wrong-product'?/本番クーポン/:/reached-checkout/);
+  assert.equal(calls.includes('checkout/sessions'),scenario!=='wrong-product');
+  if(scenario==='new')assert.equal(calls.filter(p=>p.startsWith('coupons/')).length,2);
+ }}finally{global.fetch=original;if(key===undefined)delete process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY;else process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY=key}
+});
 test('price change expires issued checkout first; expiry failure or changed attempt cannot publish a new price',async()=>{
  const original=global.fetch;const key=process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY;process.env.STRIPE_ENROLLMENT_LIVE_SECRET_KEY='sk_live_fixture';
  try{for(const failure of ['none','expiry','race']){
